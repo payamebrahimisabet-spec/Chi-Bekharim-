@@ -1,8 +1,9 @@
 // ChiBekharim?! — web app (PWA) con Firebase Firestore
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, Timestamp, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, Timestamp, deleteField, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { getMessaging, getToken, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+import { firebaseConfig, vapidKey } from "./firebase-config.js";
 
 // Stesso percorso dati della vecchia app iPhone
 const LISTA_ID = "lista_famiglia";
@@ -31,7 +32,7 @@ function fromDoc(d){
     dataAggiunta:ms(x.dataAggiunta),dataAcquisto:ms(x.dataAcquisto),aggiuntoDa:x.aggiuntoDa||"",archiviato:!!x.archiviato};
 }
 
-let col=null,items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
+let col=null,fbApp=null,fdb=null,devices=[],items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
 let me=ls.get("cb_me",""),filter=ls.get("cb_sup","Tutti");
 let view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);
 
@@ -134,19 +135,57 @@ function buy(withPrice){
 $("form-price").addEventListener("submit",e=>{e.preventDefault();buy(true)});
 $("price-skip").addEventListener("click",()=>buy(false));
 
-/* ---------- Avviso ---------- */
+/* ---------- Avviso (notifica push) ---------- */
+const sub=n=>collection(fdb,"liste",LISTA_ID,n);
 function openMsg(){
   const p=partner();const todo=items.filter(i=>!i.archiviato&&!i.completato);
   $("msg-title").textContent="Avvisa "+p;
-  $("m-msg").value=`🛒 Ciao ${p}! Ho aggiornato ChiBekharim?!\nDa comprare (${todo.length}): `+todo.slice(0,15).map(i=>i.nome+(i.quantita>1?" ×"+i.quantita:"")).join(", ")+(todo.length>15?"…":"");
-  const tel=ls.get("cb_tel_"+p,"");
-  $("msg-hint").textContent=tel?`Si apre Messaggi verso ${tel}.`:`Aggiungi il numero di ${p} nelle Impostazioni per aprire Messaggi direttamente.`;
+  $("m-msg").value=`Ciao ${p}! Ho aggiornato la lista`+(todo.length?` — da comprare (${todo.length}): `+todo.slice(0,12).map(i=>i.nome+(i.quantita>1?" ×"+i.quantita:"")).join(", ")+(todo.length>12?"…":""):".");
+  const ok=devices.some(d=>d.persona===p);
+  $("msg-hint").textContent=ok?`Arriva come notifica sul telefono di ${p}.`:`${p} non ha ancora attivato le notifiche: deve aprire l'app dall'icona sulla Home e toccare «Attiva notifiche» nelle Impostazioni.`;
   updSms();show("ov-msg");
 }
-function updSms(){const tel=ls.get("cb_tel_"+partner(),"").replace(/[^\d+]/g,"");$("msg-sms").href="sms:"+tel+"&body="+encodeURIComponent($("m-msg").value);$("msg-sms").removeAttribute("target");$("msg-sms").classList.toggle("hidden",!tel)}
+function updSms(){const tel=ls.get("cb_tel_"+partner(),"").replace(/[^\d+]/g,"");$("msg-sms").href="sms:"+tel+"&body="+encodeURIComponent($("m-msg").value);$("msg-sms").classList.toggle("hidden",!tel)}
 $("m-msg").addEventListener("input",updSms);
 $("btn-notify").addEventListener("click",openMsg);
 $("msg-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("m-msg").value);toast("Testo copiato")}catch(e){$("m-msg").select();toast("Seleziona e copia il testo")}});
+$("msg-send").addEventListener("click",async()=>{
+  const testo=$("m-msg").value.trim();if(!testo)return;
+  if(!me){show("ov-who");return}
+  const p=partner();let r=null;
+  const ok=await save(async()=>{r=await addDoc(sub("avvisi"),{da:me,a:p,testo,creato:serverTimestamp()})});
+  if(!ok)return;
+  show(null);toast("Invio a "+p+"…");
+  // La funzione cloud scrive l'esito nel campo "stato"
+  let done=false;const stop=onSnapshot(r,s=>{const st=s.data()&&s.data().stato;if(st&&!done){done=true;stop();toast(st.startsWith("inviata")?"Notifica inviata a "+p+" ✓":st==="nessun dispositivo"?p+" non ha ancora attivato le notifiche":"Notifica non inviata: "+st)}});
+  setTimeout(()=>{if(!done){done=true;stop();toast("Nessuna risposta dal server: la funzione notifiche è attiva?")}},20000);
+});
+
+/* ---------- Attiva notifiche su questo telefono ---------- */
+const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function notifState(t){$("s-notif-st").textContent=t}
+function refreshNotif(){
+  const mine=ls.get("cb_devid","");const on=typeof Notification!=="undefined"&&Notification.permission==="granted"&&mine&&devices.some(d=>d.id===mine&&d.persona===me);
+  $("s-notif").textContent=on?"Notifiche attive ✓ (tocca per aggiornare)":"Attiva notifiche";
+}
+$("s-notif").addEventListener("click",async()=>{
+  if(!me){show("ov-who");return}
+  if(!("Notification" in window)||!("serviceWorker" in navigator)){notifState(/iPhone|iPad/.test(navigator.userAgent)&&!standalone()?"Apri ChiBekharim dall'icona sulla schermata Home (non da Safari) e riprova.":"Questo browser non supporta le notifiche.");return}
+  if(!fbApp||!vapidKey||vapidKey.startsWith("INCOLLA")){notifState("Manca ancora la chiave delle notifiche nella configurazione.");return}
+  try{
+    if(!(await isSupported())){notifState("Questo browser non supporta le notifiche push.");return}
+    const perm=await Notification.requestPermission();
+    if(perm!=="granted"){notifState("Permesso negato. Puoi riattivarlo da Impostazioni iPhone → Notifiche → ChiBekharim.");return}
+    notifState("Registro questo telefono…");
+    const reg=await navigator.serviceWorker.ready;
+    const token=await getToken(getMessaging(fbApp),{vapidKey,serviceWorkerRegistration:reg});
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+    const id=[...new Uint8Array(buf)].slice(0,16).map(b=>b.toString(16).padStart(2,"0")).join("");
+    await setDoc(doc(sub("dispositivi"),id),{persona:me,token,aggiornato:serverTimestamp(),ua:navigator.userAgent.slice(0,120)});
+    ls.set("cb_devid",id);
+    notifState(`Fatto! Questo telefono riceverà gli avvisi per ${me}.`);refreshNotif();
+  }catch(e){console.error(e);notifState("Non sono riuscito ad attivarle: "+(e.code||e.message||e))}
+});
 
 /* ---------- Spese ---------- */
 const sameM=(t,d)=>{if(!t)return false;const x=new Date(t);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()};
@@ -175,7 +214,7 @@ function renderMe(){
   $("hello").textContent=me?`Ciao ${me}! La nostra lista della spesa`:"La nostra lista della spesa";
   document.querySelectorAll("#me-seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.me===me));
 }
-document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=>{me=b.dataset.me;ls.set("cb_me",me);renderMe();renderList();if(openModal==="ov-who")show(null)}));
+document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=>{me=b.dataset.me;ls.set("cb_me",me);renderMe();renderList();refreshNotif();if(openModal==="ov-who")show(null)}));
 for(const p of["Lena","Payam"]){const e=$("s-tel-"+p);e.value=ls.get("cb_tel_"+p,"");e.addEventListener("change",()=>ls.set("cb_tel_"+p,e.value.trim()))}
 $("s-sup").value=filter;$("s-sup").addEventListener("change",e=>{ls.set("cb_sup",e.target.value);filter=e.target.value;renderChips();renderList()});
 
@@ -193,13 +232,14 @@ if(!me)show("ov-who");
 if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("INCOLLA")){
   setSync("Manca la configurazione Firebase");loaded=true;render();
 }else{
-  const app=initializeApp(firebaseConfig);
-  const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  const app=fbApp=initializeApp(firebaseConfig);
+  const db=fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
   const auth=getAuth(app);
   const t=setTimeout(()=>setSync(loaded?"Offline: mostro l'ultima copia salvata":"Non riesco a raggiungere la lista…"),10000);
   onAuthStateChanged(auth,u=>{
     if(!u||col)return;
     col=collection(db,"liste",LISTA_ID,"articoli");
+    onSnapshot(sub("dispositivi"),s=>{devices=s.docs.map(d=>({id:d.id,persona:d.data().persona}));refreshNotif()},()=>{});
     onSnapshot(col,{includeMetadataChanges:true},s=>{
       items=s.docs.map(fromDoc);loaded=true;
       if(!s.metadata.fromCache){clearTimeout(t);setSync("● Sincronizzata")}else if(!navigator.onLine)setSync("Offline: le modifiche partiranno appena torni online");
