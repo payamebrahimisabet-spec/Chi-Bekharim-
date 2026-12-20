@@ -47,3 +47,32 @@ functions.http("inviaAvviso", async (req, res) => {
   const err = r.responses.find((x) => !x.success);
   res.json({ stato: r.successCount ? `inviata a ${r.successCount}/${disp.length}` : `errore: ${err && err.error ? err.error.code : "sconosciuto"}` });
 });
+
+// Sola lettura per il widget di Claude: gli articoli da comprare e chi sta facendo la spesa.
+// Non modifica niente. Restituisce solo nome, quantità, supermercato, categoria e nota.
+const SUP = ["Lidl", "Esselunga", "IperLaGrande", "Vicino Casa"];
+const CAT = [["frutta", "Frutta"], ["carne", "Carne"], ["latticini", "Latticini"], ["pane", "Pane"], ["bevande", "Bevande"], ["dolci", "Dolci"], ["pulizia", "Pulizia"]];
+const pulisci = (v, lista) => lista.find((s) => String(v || "").includes(s)) || "";
+const ms = (t) => (t && t.toMillis ? t.toMillis() : typeof t === "number" ? t : 0);
+
+functions.http("listaWidget", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (req.method !== "GET") return res.status(405).json({ errore: "solo GET" });
+  const db = admin.firestore();
+  const [q, st] = await Promise.all([
+    db.collection("liste/lista_famiglia/articoli").where("completato", "==", false).get(),
+    db.doc("liste/lista_famiglia/stato/spesa").get(),
+  ]);
+  const items = q.docs.map((d) => ({ d: d.data(), id: d.id })).filter((x) => !x.d.archiviato)
+    .sort((a, b) => ms(a.d.dataAggiunta) - ms(b.d.dataAggiunta)).slice(0, 40)
+    .map(({ d, id }) => ({
+      id, nome: String(d.nome || "").slice(0, 60), quantita: d.quantita || 1,
+      supermercato: pulisci(d.supermercato, SUP) || "Qualsiasi",
+      categoria: (CAT.find(([k, n]) => String(d.categoria || "").includes(n) || d.categoria === k) || ["altro"])[0],
+      note: String(d.note || "").slice(0, 60),
+      prezzo: Math.round((+d.prezzoStimato || 0) * (d.quantita || 1) * 100) / 100,
+    }));
+  const s = st.exists ? st.data() : null;
+  const spesa = s && s.chi && Date.now() - ms(s.da) < 4 * 3600e3 ? { chi: s.chi, dove: pulisci(s.dove, SUP) || "Qualsiasi", da: ms(s.da) } : null;
+  res.json({ items, spesa });
+});

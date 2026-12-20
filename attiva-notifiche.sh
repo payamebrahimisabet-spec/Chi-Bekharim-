@@ -16,5 +16,8 @@ done
 echo "==> Pubblico la funzione (qualche minuto)…"
 gcloud functions deploy inviaAvviso --gen2 --region=europe-west1 --runtime=nodejs22 \
   --source=functions --entry-point=inviaAvviso --trigger-http --allow-unauthenticated --quiet
+echo "==> Pubblico la lista per il widget…"
+gcloud functions deploy listaWidget --gen2 --region=europe-west1 --runtime=nodejs22 \
+  --source=functions --entry-point=listaWidget --trigger-http --allow-unauthenticated --quiet
 echo ""
 echo "✅ Fatto! Le notifiche di ChiBekharim?! sono attive."
