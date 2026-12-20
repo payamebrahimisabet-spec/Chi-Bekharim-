@@ -139,9 +139,6 @@ main.wrap{padding-top:18px}
 </style>
 <section id="v-imp" class="hidden set">
 <div class="card"><label>Chi sei su questo telefono?</label><div class="seg" id="me-seg"><button data-me="Payam">Payam</button><button data-me="Lena">Lena</button></div></div>
-<div class="card"><div class="field"><label for="s-tel-Lena">Numero di Lena</label><input id="s-tel-Lena" type="tel" inputmode="tel" placeholder="+39 …"></div>
-<div class="field"><label for="s-tel-Payam">Numero di Payam</label><input id="s-tel-Payam" type="tel" inputmode="tel" placeholder="+39 …"></div>
-<p>Servono per il pulsante «Avvisa». Restano salvati solo su questo telefono.</p></div>
 <div class="card"><label for="s-sup">Supermercato preferito all'apertura</label><select id="s-sup"></select></div>
 <div class="card"><label>Notifiche su questo telefono</label><button class="notify" id="s-notif" style="width:100%">Attiva notifiche</button><p id="s-notif-st">Così ricevi gli avvisi dell'altra persona. Su iPhone funziona solo aprendo l'app dall'icona sulla schermata Home.</p></div>
 <div class="card"><label>Aggiungere alla schermata Home</label><p>In Safari tocca Condividi e poi «Aggiungi alla schermata Home»: si apre a tutto schermo con l'icona del dinosauro e funziona anche senza connessione.</p></div>
@@ -216,7 +213,6 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <textarea id="m-msg" rows="6"></textarea>
 <p class="hint" id="msg-hint"></p>
 <div class="acts"><button class="sec" id="msg-copy">Copia testo</button><button class="pri" id="msg-send">Invia notifica</button></div>
-<a class="del hidden" id="msg-sms" href="#" style="display:block;text-align:center;text-decoration:none;color:var(--pur2)">Oppure manda un SMS</a>
 <button class="del" style="color:var(--mute)" data-close>Chiudi</button>
 </div></div>
 
@@ -234,6 +230,6 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

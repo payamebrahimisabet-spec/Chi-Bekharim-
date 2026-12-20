@@ -212,10 +212,8 @@ function openMsg(){
   $("m-msg").value=`Ciao ${p}! Ho aggiornato la lista`+(todo.length?` — da comprare (${todo.length}): `+todo.slice(0,12).map(i=>i.nome+(i.quantita>1?" ×"+i.quantita:"")).join(", ")+(todo.length>12?"…":""):".");
   const ok=devices.some(d=>d.persona===p);
   $("msg-hint").textContent=ok?`Arriva come notifica sul telefono di ${p}.`:`${p} non ha ancora attivato le notifiche: deve aprire l'app dall'icona sulla Home e toccare «Attiva notifiche» nelle Impostazioni.`;
-  updSms();show("ov-msg");
+  show("ov-msg");
 }
-function updSms(){const tel=ls.get("cb_tel_"+partner(),"").replace(/[^\d+]/g,"");$("msg-sms").href="sms:"+tel+"&body="+encodeURIComponent($("m-msg").value);$("msg-sms").classList.toggle("hidden",!tel)}
-$("m-msg").addEventListener("input",updSms);
 $("btn-notify").addEventListener("click",openMsg);
 $("msg-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("m-msg").value);toast("Testo copiato")}catch(e){$("m-msg").select();toast("Seleziona e copia il testo")}});
 const FUNZIONE="https://europe-west1-chibekharim.cloudfunctions.net/inviaAvviso";
@@ -317,7 +315,6 @@ function renderMe(){
   document.querySelectorAll("#me-seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.me===me));
 }
 document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=>{me=b.dataset.me;ls.set("cb_me",me);renderMe();renderList();refreshNotif();renderSpesa();if(openModal==="ov-who")show(null)}));
-for(const p of["Lena","Payam"]){const e=$("s-tel-"+p);e.value=ls.get("cb_tel_"+p,"");e.addEventListener("change",()=>ls.set("cb_tel_"+p,e.value.trim()))}
 $("s-sup").value=filter;$("s-sup").addEventListener("change",e=>{ls.set("cb_sup",e.target.value);filter=e.target.value;renderChips();renderList()});
 
 /* ---------- Tab ---------- */
