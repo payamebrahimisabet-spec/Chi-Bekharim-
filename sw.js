@@ -1,7 +1,7 @@
 // Service worker: fa aprire l'app anche senza connessione.
 // Cambia VERSIONE quando pubblichi una nuova versione dei file.
-const VERSIONE = "chibekharim-v5";
-const FILE = ["./", "index.html", "app.js", "firebase-config.js", "manifest.webmanifest",
+const VERSIONE = "chibekharim-v6";
+const FILE = ["./", "index.html", "app.js?v=6", "firebase-config.js", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -20,7 +20,7 @@ self.addEventListener("fetch", e => {
   const libreria = url.hostname === "www.gstatic.com" || url.hostname.endsWith("fonts.googleapis.com") || url.hostname === "fonts.gstatic.com";
   if (!nostro && !libreria) return;
   // Rete prima (così vedi subito gli aggiornamenti), copia salvata se sei offline
-  e.respondWith(fetch(req).then(r => {
+  e.respondWith(fetch(req, nostro ? { cache: "no-cache" } : {}).then(r => {
     if (r.ok || r.type === "opaque") { const c = r.clone(); caches.open(VERSIONE).then(k => k.put(req, c)); }
     return r;
   }).catch(() => caches.match(req).then(r => r || caches.match("index.html"))));

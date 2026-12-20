@@ -66,7 +66,7 @@ main.wrap{padding-top:18px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 6px;padding:4px 16px 10px;scrollbar-width:none;scroll-padding-inline:16px}.chips::-webkit-scrollbar{display:none}
 .chips button,.supg button{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-weight:600;font-size:14px;min-height:42px;transition:background .15s,color .15s,border-color .15s}
 .chips i,.supg i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
-.chips button[aria-pressed=true],.supg button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--t)}
+.chips button[aria-pressed=true],.supg button[aria-pressed=true]{background:var(--c,var(--pur2));border-color:var(--c,var(--pur2));color:var(--t,#fff)}
 .chips button[aria-pressed=true] i,.supg button[aria-pressed=true] i{background:var(--t)}
 .supg{display:flex;flex-wrap:wrap;gap:8px}
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--c);color:var(--t);font-size:12px;font-weight:600;margin-inline-end:6px}
@@ -186,7 +186,7 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <div class="field"><label for="f-nome">Prodotto</label><input id="f-nome" required autocomplete="off" placeholder="Es. Latte"></div>
 <div class="two field"><div><span class="flabel">Quantità</span><div class="step"><button type="button" id="q-minus" aria-label="Meno">−</button><input id="f-qta" inputmode="numeric" value="1" aria-label="Quantità"><button type="button" id="q-plus" aria-label="Più">+</button></div></div>
 <div><label for="f-prezzo">Prezzo stimato (€ cad.)</label><input id="f-prezzo" inputmode="decimal" placeholder="0,00"></div></div>
-<div class="field"><label for="f-cat">Categoria</label><select id="f-cat"></select></div>
+<div class="field"><label for="f-cat">Categoria <span id="cat-hint" class="hint hidden" style="font-weight:600;color:var(--pur2)">· suggerita</span></label><select id="f-cat"></select></div>
 <div class="field"><span class="flabel">Supermercato</span><div class="supg" id="f-sup-g" role="radiogroup" aria-label="Supermercato"></div><input type="hidden" id="f-sup"></div>
 <div class="acts"><button type="button" class="sec" data-close>Annulla</button><button type="submit" class="pri" id="item-save">Aggiungi</button></div>
 <button type="button" class="del hidden" id="item-del">Elimina articolo</button>
@@ -215,6 +215,6 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

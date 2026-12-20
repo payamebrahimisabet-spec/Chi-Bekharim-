@@ -93,6 +93,42 @@ $("list").addEventListener("click",async e=>{
   else openPrice(it);
 });
 
+/* ---------- Categoria automatica ---------- */
+// Parole chiave (italiano e persiano) → categoria. Vincono le parole più lunghe.
+const PAROLE={
+ frutta:"frutta verdur mela mele banan arancia arance mandarin pomodor insalat lattuga rucola zucchin patat cipoll carot limon aglio peperon melanzan spinac fragol uva pere pera kiwi pesche ananas avocado finocch cavol broccol funghi fagiolini sedano prezzemol basilico zucca cetriol melone anguria ciliegie piselli lenticchie ceci fagioli میوه سیب موز پرتقال نارنگی گوجه خیار پیاز سیب‌زمینی سیب_زمینی هویج لیمو سبزی کاهو بادمجان کدو فلفل سیر قارچ انگور هندوانه خربزه توت کیوی گلابی هلو اسفناج جعفری ریحان نعناع لوبیا عدس نخود",
+ carne:"carne pollo manzo maiale vitello tacchino agnello prosciutto salame salsicc wurstel bresaola mortadella speck macinat bistecc cotolett pesce tonno salmone gamber merluzzo orata branzino calamar cozze vongole acciugh hamburger گوشت مرغ ماهی میگو کالباس سوسیس ژامبون همبرگر قیمه چرخ‌کرده بوقلمون",
+ latticini:"latte yogurt yoghurt formagg mozzarell burro panna parmigian grana ricotta uova uovo stracchino mascarpone gorgonzola scamorza kefir شیر ماست پنیر کره خامه دوغ تخم‌مرغ تخم_مرغ تخم مرغ کشک",
+ pane:"pane pasta riso farina cereali crackers grissini fette_biscottate fette biscottate spaghetti penne fusilli rigatoni lasagne cous piadin tortill gnocchi pangrattato avena muesli lievito نان برنج ماکارونی پاستا آرد جو اسپاگتی بلغور",
+ bevande:"acqua vino birra succo coca aranciata caffè caffe tè tisana spremuta bibita sprite fanta energy آب نوشابه آبمیوه چای قهوه دلستر",
+ dolci:"cioccolat biscott nutella gelato torta caramell merendin dolc marmellat miele crostat brioche cornetti wafer snack patatine شکلات بیسکویت کیک شیرینی بستنی آبنبات عسل مربا پفک چیپس",
+ pulizia:"detersiv sapone shampoo carta_igienica carta igienica scottex spugn candeggina ammorbident sacchetti dentifricio bagnoschiuma guanti lavastoviglie pattumiera ammoniaca sgrassatore deodorante assorbenti pannolini شامپو صابون مایع دستمال پودر خمیردندان کیسه زباله سفیدکننده"
+};
+const KW=Object.entries(PAROLE).flatMap(([c,s])=>s.split(" ").filter(Boolean).map(w=>[w.replace(/_/g," ").toLowerCase(),c])).sort((x,y)=>y[0].length-x[0].length);
+const norm=s=>String(s||"").toLowerCase().replace(/\u200c/g," ").replace(/\s+/g," ").trim();
+function stimaCategoria(nome){
+  const n=norm(nome);if(n.length<2)return null;
+  // 1) stesso articolo già usato in passato → stessa categoria (e prezzo)
+  const prec=items.filter(i=>norm(i.nome)===n).sort((a,b)=>(b.dataAggiunta||0)-(a.dataAggiunta||0))[0];
+  if(prec)return{cat:prec.categoria,prezzo:prec.prezzoStimato};
+  // 2) parole chiave
+  const pad=" "+n.replace(/\u200c/g," ")+" ";
+  for(const [w,c] of KW){
+    const fa=/[\u0600-\u06FF]/.test(w);
+    // persiano: parola intera; italiano: inizio di parola (mele, pomodori, ...)
+    if(fa?pad.includes(" "+w+" "):(" "+n).includes(" "+w))return{cat:c};
+  }
+  return null;
+}
+let catToccata=false;
+$("f-nome").addEventListener("input",()=>{
+  if(catToccata||editId)return;
+  const s=stimaCategoria($("f-nome").value);
+  if(s){$("f-cat").value=s.cat;$("cat-hint").classList.remove("hidden");if(s.prezzo&&!$("f-prezzo").value)$("f-prezzo").value=String(s.prezzo).replace(".",",")}
+  else $("cat-hint").classList.add("hidden");
+});
+$("f-cat").addEventListener("change",()=>{catToccata=true;$("cat-hint").classList.add("hidden")});
+
 /* ---------- Finestre ---------- */
 function show(id){document.querySelectorAll(".ov").forEach(o=>o.classList.add("hidden"));if(id)$(id).classList.remove("hidden");openModal=id}
 document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o&&o.id!=="ov-who")show(null)}));
@@ -104,7 +140,7 @@ $("f-sup-g").addEventListener("click",e=>{const b=e.target.closest("[data-s]");i
 $("s-sup").innerHTML=["Tutti",...SUP.filter(s=>s!=="Qualsiasi")].map(s=>`<option>${s}</option>`).join("");
 
 function openItem(it){
-  editId=it?it.id:null;
+  editId=it?it.id:null;catToccata=false;$("cat-hint").classList.add("hidden");
   $("f-nome").value=it?it.nome:"";$("f-qta").value=it?it.quantita:1;
   $("f-prezzo").value=it&&it.prezzoStimato?String(it.prezzoStimato).replace(".",","):"";
   $("f-cat").value=it?it.categoria:"frutta";setSup(it?it.supermercato:(filter!=="Tutti"?filter:"Qualsiasi"));
