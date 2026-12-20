@@ -1,16 +1,18 @@
 #!/bin/bash
 # Pubblica la funzione cloud che invia le notifiche di ChiBekharim?!
-# Da lanciare in Cloud Shell (console Firebase/Google Cloud).
+# Da lanciare in Cloud Shell: usa l'account con cui sei già dentro (niente login).
 set -e
 cd "$(dirname "$0")"
-echo "==> Installo le dipendenze della funzione…"
-(cd functions && npm install --no-audit --no-fund --loglevel=error)
-FB="npx -y firebase-tools@13"
-if ! $FB projects:list >/dev/null 2>&1; then
-  echo "==> Serve l'accesso a Firebase: apri il link che compare, accedi e incolla qui il codice."
-  $FB login --no-localhost
-fi
-echo "==> Pubblico la funzione (può richiedere qualche minuto)…"
-$FB deploy --only functions --project chibekharim --force
+P=chibekharim
+gcloud config set project $P --quiet
+echo "==> Attivo i servizi necessari (la prima volta richiede un minuto)…"
+gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com logging.googleapis.com --quiet
+echo "==> Pubblico la funzione (qualche minuto)…"
+gcloud functions deploy inviaAvviso --no-gen2 --region=europe-west1 --runtime=nodejs20 \
+  --source=functions --entry-point=inviaAvviso \
+  --trigger-event=providers/cloud.firestore/eventTypes/document.create \
+  --trigger-resource="projects/$P/databases/(default)/documents/liste/lista_famiglia/avvisi/{id}" \
+  --set-env-vars='GCLOUD_PROJECT=chibekharim,FIREBASE_CONFIG={"projectId":"chibekharim"}' \
+  --quiet
 echo ""
 echo "✅ Fatto! Le notifiche di ChiBekharim?! sono attive."
