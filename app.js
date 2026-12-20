@@ -12,6 +12,9 @@ const CATS=[["frutta","🍎","Frutta e Verdura"],["carne","🥩","Carne e Pesce"
 const SUP=["Lidl","Esselunga","IperLaGrande","Vicino Casa","Qualsiasi"];
 // Valori salvati come nella vecchia app (rawValue degli enum Swift)
 const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Vicino Casa":"🏠 Vicino Casa"};
+// Colori dei supermercati (colore principale del marchio) e colore del testo sopra
+const SUPCOL={"Lidl":["#0050aa","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Vicino Casa":["#2e9e4f","#ffffff"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
+const supStyle=s=>{const c=SUPCOL[s]||SUPCOL.Qualsiasi;return `--c:${c[0]};--t:${c[1]}`};
 const catRaw=k=>{const c=CATS.find(c=>c[0]===k)||CATS[7];return c[1]+" "+c[2]};
 
 const $=id=>document.getElementById(id);
@@ -48,14 +51,16 @@ async function save(fn){
 
 /* ---------- Lista ---------- */
 function renderChips(){
-  $("chips").innerHTML=["Tutti",...SUP.filter(s=>s!=="Qualsiasi")].map(s=>`<button data-sup="${esc(s)}" aria-pressed="${s===filter}">${esc(s)}</button>`).join("");
+  $("chips").innerHTML=["Tutti",...SUP.filter(s=>s!=="Qualsiasi")].map(s=>`<button data-sup="${esc(s)}" aria-pressed="${s===filter}" style="${supStyle(s)}">${s!=="Tutti"?"<i></i>":""}${esc(s)}</button>`).join("");
+  document.querySelector(".sum").setAttribute("style",supStyle(filter));
 }
 const pen='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 function rowHtml(i){
   const est=i.prezzoStimato*i.quantita;
   const price=i.completato&&i.prezzoReale!=null?eur(i.prezzoReale):(est?"~"+eur(est):"");
-  const meta=[i.quantita+"×",i.supermercato!=="Qualsiasi"?i.supermercato:"",i.aggiuntoDa?"da "+i.aggiuntoDa:""].filter(Boolean).join(" · ");
-  return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm">${esc(i.nome)}</div><div class="mt">${esc(meta)}</div></div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
+  const tag=i.supermercato!=="Qualsiasi"?`<span class="tag" style="${supStyle(i.supermercato)}">${esc(i.supermercato)}</span>`:"";
+  const meta=[i.quantita+"×",i.aggiuntoDa?"da "+i.aggiuntoDa:""].filter(Boolean).join(" · ");
+  return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div></div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
 }
 function renderList(){
   $("btn-notify").textContent="Avvisa "+partner();
@@ -94,14 +99,15 @@ document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>show(null)));
 
 $("f-cat").innerHTML=CATS.map(c=>`<option value="${c[0]}">${c[1]} ${c[2]}</option>`).join("");
-$("f-sup").innerHTML=SUP.map(s=>`<option>${s}</option>`).join("");
+function setSup(s){$("f-sup").value=s;$("f-sup-g").innerHTML=SUP.map(x=>`<button type="button" role="radio" data-s="${esc(x)}" aria-pressed="${x===s}" aria-checked="${x===s}" style="${supStyle(x)}"><i></i>${esc(x)}</button>`).join("")}
+$("f-sup-g").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b)setSup(b.dataset.s)});
 $("s-sup").innerHTML=["Tutti",...SUP.filter(s=>s!=="Qualsiasi")].map(s=>`<option>${s}</option>`).join("");
 
 function openItem(it){
   editId=it?it.id:null;
   $("f-nome").value=it?it.nome:"";$("f-qta").value=it?it.quantita:1;
   $("f-prezzo").value=it&&it.prezzoStimato?String(it.prezzoStimato).replace(".",","):"";
-  $("f-cat").value=it?it.categoria:"frutta";$("f-sup").value=it?it.supermercato:(filter!=="Tutti"?filter:"Qualsiasi");
+  $("f-cat").value=it?it.categoria:"frutta";setSup(it?it.supermercato:(filter!=="Tutti"?filter:"Qualsiasi"));
   $("item-title").textContent=editId?"Modifica articolo":"Nuovo articolo";
   $("item-save").textContent=editId?"Salva":"Aggiungi";
   $("item-del").classList.toggle("hidden",!editId);
@@ -193,7 +199,7 @@ $("s-notif").addEventListener("click",async()=>{
 const sameM=(t,d)=>{if(!t)return false;const x=new Date(t);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()};
 const est=i=>i.prezzoStimato*i.quantita;
 const val=i=>i.prezzoReale!=null?i.prezzoReale:est(i);
-function bars(rows){const max=Math.max(0,...rows.map(r=>r.v));return rows.map(r=>`<div class="bar"><div class="lb"><span>${esc(r.l)}</span><b>${eur(r.v)}</b></div><div class="tr"><i style="width:${max?Math.round(r.v/max*100):0}%"></i></div></div>`).join("")||'<p class="hint">Nessun acquisto questo mese.</p>'}
+function bars(rows,col){const max=Math.max(0,...rows.map(r=>r.v));return rows.map(r=>`<div class="bar"><div class="lb"><span>${esc(r.l)}</span><b>${eur(r.v)}</b></div><div class="tr"><i style="width:${max?Math.round(r.v/max*100):0}%;${col?"background:"+(SUPCOL[r.l]||SUPCOL.Qualsiasi)[0]:""}"></i></div></div>`).join("")||'<p class="hint">Nessun acquisto questo mese.</p>'}
 function renderSpese(){
   $("m-title").textContent=view.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
   const b=items.filter(i=>i.completato&&sameM(i.dataAcquisto,view));
@@ -203,7 +209,7 @@ function renderSpese(){
   $("k-diff").textContent=b.length?`${b.length} articoli comprati · ${d>0?"hai speso "+eur(d)+" più del previsto":d<0?"hai risparmiato "+eur(-d)+" sulla stima":"in linea con la stima"}`+(miss?` · ${miss} senza prezzo reale`:""):"Ancora nessun acquisto in questo mese.";
   const group=(key,lab)=>{const m={};b.forEach(i=>{const k=key(i);m[k]=(m[k]||0)+val(i)});return Object.entries(m).map(([k,v])=>({l:lab(k),v})).sort((a,b)=>b.v-a.v)};
   $("by-cat").innerHTML=bars(group(i=>i.categoria,k=>{const c=catOf(k);return c[1]+" "+c[2]}));
-  $("by-sup").innerHTML=bars(group(i=>i.supermercato,k=>k));
+  $("by-sup").innerHTML=bars(group(i=>i.supermercato,k=>k),true);
   const hs=[];for(let k=5;k>=0;k--){const m=new Date(view.getFullYear(),view.getMonth()-k,1);const x=items.filter(i=>i.completato&&sameM(i.dataAcquisto,m));hs.push({m,r:x.reduce((s,i)=>s+(i.prezzoReale??0),0),e:x.reduce((s,i)=>s+est(i),0)})}
   const mx=Math.max(1,...hs.map(h=>Math.max(h.r,h.e)));
   $("hist").innerHTML=hs.map(h=>`<div class="bar"><div class="lb"><span style="text-transform:capitalize">${esc(h.m.toLocaleDateString("it-IT",{month:"short",year:"2-digit"}))}</span><span><b>${eur(h.r)}</b> <span style="color:var(--mute)">/ ${eur(h.e)}</span></span></div><div class="tr"><i style="width:${Math.round(h.r/mx*100)}%"></i></div><div class="tr" style="margin-top:3px"><i class="e" style="width:${Math.round(h.e/mx*100)}%"></i></div></div>`).join("");
@@ -226,6 +232,9 @@ function go(t){tab=t;for(const k of["lista","spese","imp"])$("v-"+k).classList.t
   $("fab").classList.toggle("hidden",t!=="lista");if(t==="spese")renderSpese();scrollTo(0,0)}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 const render=()=>{renderList();if(tab==="spese")renderSpese()};
+
+/* ---------- Tastiera: le finestre restano sopra la tastiera ---------- */
+if(window.visualViewport){const vv=visualViewport;const kb=()=>{const h=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--kb",h+"px");document.querySelectorAll(".ov").forEach(o=>o.classList.toggle("kb",h>80))};vv.addEventListener("resize",kb);vv.addEventListener("scroll",kb)}
 
 /* ---------- Avvio ---------- */
 renderChips();renderMe();go("lista");render();
