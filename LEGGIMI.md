@@ -32,5 +32,5 @@ Quando cambi i file, aumenta `VERSIONE` in `sw.js` (es. `chibekharim-v2`), così
 
 1. Firebase: passa al piano **Blaze** (serve per le funzioni cloud; per due persone il costo resta a zero).
 2. Impostazioni progetto → **Cloud Messaging** → «Certificati push web» → **Genera coppia di chiavi**; la chiave va in `vapidKey` dentro `firebase-config.js`.
-3. In **Cloud Shell**: `git clone https://github.com/payamebrahimisabet-spec/Chi-Bekharim-.git && bash Chi-Bekharim-/attiva-notifiche.sh`
+3. In **Cloud Shell** (aperta dalla console): `git clone https://github.com/payamebrahimisabet-spec/Chi-Bekharim- cb` e poi `bash cb/n.sh`
 4. Su ogni iPhone: apri l'app **dall'icona sulla schermata Home** → Impostazioni → **Attiva notifiche**.

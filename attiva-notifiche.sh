@@ -1,18 +1,20 @@
 #!/bin/bash
 # Pubblica la funzione cloud che invia le notifiche di ChiBekharim?!
-# Da lanciare in Cloud Shell: usa l'account con cui sei già dentro (niente login).
+# Da lanciare in Cloud Shell aperta dalla console (usa il tuo account, niente login).
 set -e
 cd "$(dirname "$0")"
 P=chibekharim
 gcloud config set project $P --quiet
 echo "==> Attivo i servizi necessari (la prima volta richiede un minuto)…"
-gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com logging.googleapis.com --quiet
+gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com logging.googleapis.com fcm.googleapis.com --quiet
+echo "==> Do i permessi necessari all'account di servizio…"
+PN=$(gcloud projects describe $P --format='value(projectNumber)')
+SA="serviceAccount:${PN}-compute@developer.gserviceaccount.com"
+for R in roles/cloudbuild.builds.builder roles/datastore.user roles/firebasecloudmessaging.admin roles/firebaseauth.viewer roles/logging.logWriter roles/artifactregistry.writer; do
+  gcloud projects add-iam-policy-binding $P --member="$SA" --role="$R" --condition=None --quiet >/dev/null || echo "   (permesso $R non aggiunto, continuo)"
+done
 echo "==> Pubblico la funzione (qualche minuto)…"
-gcloud functions deploy inviaAvviso --no-gen2 --region=europe-west1 --runtime=nodejs20 \
-  --source=functions --entry-point=inviaAvviso \
-  --trigger-event=providers/cloud.firestore/eventTypes/document.create \
-  --trigger-resource="projects/$P/databases/(default)/documents/liste/lista_famiglia/avvisi/{id}" \
-  --set-env-vars='GCLOUD_PROJECT=chibekharim,FIREBASE_CONFIG={"projectId":"chibekharim"}' \
-  --quiet
+gcloud functions deploy inviaAvviso --gen2 --region=europe-west1 --runtime=nodejs22 \
+  --source=functions --entry-point=inviaAvviso --trigger-http --allow-unauthenticated --quiet
 echo ""
 echo "✅ Fatto! Le notifiche di ChiBekharim?! sono attive."

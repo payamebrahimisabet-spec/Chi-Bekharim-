@@ -1,44 +1,49 @@
-// Funzione cloud: quando l'app scrive un nuovo "avviso", manda la notifica
-// push ai telefoni registrati della persona destinataria.
-const functions = require("firebase-functions/v1");
+// Funzione cloud (HTTP): l'app la chiama quando premi «Invia notifica».
+// Controlla che la richiesta venga dall'app (accesso Firebase) e manda la
+// notifica push ai telefoni registrati della persona destinataria.
+const functions = require("@google-cloud/functions-framework");
 const admin = require("firebase-admin");
-admin.initializeApp();
+admin.initializeApp({ projectId: "chibekharim" });
 
-const LISTA = "liste/lista_famiglia";
+const ORIGINE = "https://payamebrahimisabet-spec.github.io";
+const DISPOSITIVI = "liste/lista_famiglia/dispositivi";
 const TOKEN_MORTI = new Set([
   "messaging/registration-token-not-registered",
   "messaging/invalid-registration-token",
 ]);
 
-exports.inviaAvviso = functions
-  .region("europe-west1")
-  .firestore.document(`${LISTA}/avvisi/{id}`)
-  .onCreate(async (snap) => {
-    const avviso = snap.data() || {};
-    const db = admin.firestore();
-    const q = await db.collection(`${LISTA}/dispositivi`).where("persona", "==", String(avviso.a || "")).get();
-    const disp = q.docs.filter((d) => d.get("token"));
-    if (!disp.length) return snap.ref.update({ stato: "nessun dispositivo" });
+functions.http("inviaAvviso", async (req, res) => {
+  res.set("Access-Control-Allow-Origin", ORIGINE);
+  res.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return res.status(405).json({ stato: "metodo non permesso" });
 
-    const res = await admin.messaging().sendEachForMulticast({
-      tokens: disp.map((d) => d.get("token")),
-      data: {
-        title: "🛒 ChiBekharim?!",
-        body: String(avviso.testo || "Ci sono aggiornamenti sulla lista.").slice(0, 1000),
-        da: String(avviso.da || ""),
-      },
-      webpush: { headers: { Urgency: "high", TTL: "86400" } },
-    });
+  try {
+    const token = String(req.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    await admin.auth().verifyIdToken(token);
+  } catch (e) {
+    return res.status(401).json({ stato: "non autorizzato" });
+  }
 
-    // Elimina i telefoni che non sono più registrati
-    const morti = [];
-    res.responses.forEach((r, i) => {
-      if (!r.success && r.error && TOKEN_MORTI.has(r.error.code)) morti.push(disp[i].ref.delete());
-    });
-    await Promise.all(morti);
+  const { a, da, testo } = req.body || {};
+  const q = await admin.firestore().collection(DISPOSITIVI).where("persona", "==", String(a || "")).get();
+  const disp = q.docs.filter((d) => d.get("token"));
+  if (!disp.length) return res.json({ stato: "nessun dispositivo" });
 
-    const errore = res.responses.find((r) => !r.success);
-    return snap.ref.update({
-      stato: res.successCount ? `inviata a ${res.successCount}/${disp.length}` : `errore: ${errore && errore.error ? errore.error.code : "sconosciuto"}`,
-    });
+  const r = await admin.messaging().sendEachForMulticast({
+    tokens: disp.map((d) => d.get("token")),
+    data: {
+      title: "🛒 ChiBekharim?!",
+      body: String(testo || "Ci sono aggiornamenti sulla lista.").slice(0, 1000),
+      da: String(da || ""),
+    },
+    webpush: { headers: { Urgency: "high", TTL: "86400" } },
   });
+
+  await Promise.all(r.responses.map((x, i) =>
+    !x.success && x.error && TOKEN_MORTI.has(x.error.code) ? disp[i].ref.delete() : null));
+
+  const err = r.responses.find((x) => !x.success);
+  res.json({ stato: r.successCount ? `inviata a ${r.successCount}/${disp.length}` : `errore: ${err && err.error ? err.error.code : "sconosciuto"}` });
+});

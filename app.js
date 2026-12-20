@@ -32,7 +32,7 @@ function fromDoc(d){
     dataAggiunta:ms(x.dataAggiunta),dataAcquisto:ms(x.dataAcquisto),aggiuntoDa:x.aggiuntoDa||"",archiviato:!!x.archiviato};
 }
 
-let col=null,fbApp=null,fdb=null,devices=[],items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
+let col=null,authRef=null,fbApp=null,fdb=null,devices=[],items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
 let me=ls.get("cb_me",""),filter=ls.get("cb_sup","Tutti");
 let view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);
 
@@ -149,16 +149,18 @@ function updSms(){const tel=ls.get("cb_tel_"+partner(),"").replace(/[^\d+]/g,"")
 $("m-msg").addEventListener("input",updSms);
 $("btn-notify").addEventListener("click",openMsg);
 $("msg-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("m-msg").value);toast("Testo copiato")}catch(e){$("m-msg").select();toast("Seleziona e copia il testo")}});
+const FUNZIONE="https://europe-west1-chibekharim.cloudfunctions.net/inviaAvviso";
 $("msg-send").addEventListener("click",async()=>{
   const testo=$("m-msg").value.trim();if(!testo)return;
   if(!me){show("ov-who");return}
-  const p=partner();let r=null;
-  const ok=await save(async()=>{r=await addDoc(sub("avvisi"),{da:me,a:p,testo,creato:serverTimestamp()})});
-  if(!ok)return;
-  show(null);toast("Invio a "+p+"…");
-  // La funzione cloud scrive l'esito nel campo "stato"
-  let done=false;const stop=onSnapshot(r,s=>{const st=s.data()&&s.data().stato;if(st&&!done){done=true;stop();toast(st.startsWith("inviata")?"Notifica inviata a "+p+" ✓":st==="nessun dispositivo"?p+" non ha ancora attivato le notifiche":"Notifica non inviata: "+st)}});
-  setTimeout(()=>{if(!done){done=true;stop();toast("Nessuna risposta dal server: la funzione notifiche è attiva?")}},20000);
+  if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
+  const p=partner();show(null);toast("Invio a "+p+"…");
+  try{
+    const tok=await authRef.currentUser.getIdToken();
+    const r=await fetch(FUNZIONE,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({a:p,da:me,testo})});
+    const j=await r.json().catch(()=>({}));const st=j.stato||("errore "+r.status);
+    toast(st.startsWith("inviata")?"Notifica inviata a "+p+" ✓":st==="nessun dispositivo"?p+" non ha ancora attivato le notifiche":"Notifica non inviata: "+st);
+  }catch(e){console.error(e);toast("Non riesco a raggiungere il server delle notifiche")}
 });
 
 /* ---------- Attiva notifiche su questo telefono ---------- */
@@ -234,7 +236,7 @@ if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("IN
 }else{
   const app=fbApp=initializeApp(firebaseConfig);
   const db=fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
-  const auth=getAuth(app);
+  const auth=authRef=getAuth(app);
   const t=setTimeout(()=>setSync(loaded?"Offline: mostro l'ultima copia salvata":"Non riesco a raggiungere la lista…"),10000);
   onAuthStateChanged(auth,u=>{
     if(!u||col)return;
