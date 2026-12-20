@@ -32,14 +32,17 @@ function fromDoc(d){
     prezzoReale:x.prezzoReale==null?null:+x.prezzoReale,completato:!!x.completato,
     categoria:(CATS.find(c=>cs===c[0]||cs.includes(c[2]))||CATS[7])[0],
     supermercato:SUP.find(s=>ss===s||ss.includes(s))||"Qualsiasi",
-    dataAggiunta:ms(x.dataAggiunta),dataAcquisto:ms(x.dataAcquisto),aggiuntoDa:x.aggiuntoDa||"",archiviato:!!x.archiviato};
+    dataAggiunta:ms(x.dataAggiunta),dataAcquisto:ms(x.dataAcquisto),aggiuntoDa:x.aggiuntoDa||"",archiviato:!!x.archiviato,note:x.note||"",_raw:x};
 }
 
 let col=null,authRef=null,fbApp=null,fdb=null,devices=[],items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
 let me=ls.get("cb_me",""),filter=ls.get("cb_sup","Tutti");
 let view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);
 
-function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hidden"),2600)}
+// toast(testo) oppure toast(testo,{label:"Annulla",fn}) per un pulsante di azione
+function toast(t,act){const e=$("toast");e.textContent="";const s=document.createElement("span");s.textContent=t;e.append(s);
+  if(act){const b=document.createElement("button");b.textContent=act.label;b.onclick=()=>{e.classList.add("hidden");act.fn()};e.append(b)}
+  e.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hidden"),act?6000:2600)}
 const setSync=t=>$("sync").textContent=t;
 const partner=()=>me==="Lena"?"Payam":"Lena";
 const ref=id=>doc(col,id);
@@ -60,7 +63,7 @@ function rowHtml(i){
   const price=i.completato&&i.prezzoReale!=null?eur(i.prezzoReale):(est?"~"+eur(est):"");
   const tag=i.supermercato!=="Qualsiasi"?`<span class="tag" style="${supStyle(i.supermercato)}">${esc(i.supermercato)}</span>`:"";
   const meta=[i.quantita+"×",i.aggiuntoDa?"da "+i.aggiuntoDa:""].filter(Boolean).join(" · ");
-  return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div></div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
+  return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div>${i.note?`<div class="note" dir="auto">${esc(i.note)}</div>`:""}</div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
 }
 function renderList(){
   $("btn-notify").textContent="Avvisa "+partner();
@@ -83,8 +86,9 @@ function renderList(){
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-sup]");if(!b)return;filter=b.dataset.sup;renderChips();renderList()});
 $("list").addEventListener("click",async e=>{
   if(e.target.closest("#archive")){
-    for(const i of items.filter(i=>i.completato&&!i.archiviato)){if(!await save(()=>updateDoc(ref(i.id),{archiviato:true})))return}
-    toast("Carrello svuotato. Le spese restano nella dashboard.");return;
+    const ids=items.filter(i=>i.completato&&!i.archiviato).map(i=>i.id);
+    for(const id of ids){if(!await save(()=>updateDoc(ref(id),{archiviato:true})))return}
+    toast("Carrello svuotato",{label:"Annulla",fn:async()=>{for(const id of ids)await save(()=>updateDoc(ref(id),{archiviato:false}))}});return;
   }
   const b=e.target.closest("[data-act]");if(!b)return;
   const it=items.find(x=>x.id===b.dataset.id);if(!it)return;
@@ -143,6 +147,7 @@ function openItem(it){
   editId=it?it.id:null;catToccata=false;$("cat-hint").classList.add("hidden");
   $("f-nome").value=it?it.nome:"";$("f-qta").value=it?it.quantita:1;
   $("f-prezzo").value=it&&it.prezzoStimato?String(it.prezzoStimato).replace(".",","):"";
+  $("f-note").value=it?it.note:"";renderFreq();
   $("f-cat").value=it?it.categoria:"frutta";setSup(it?it.supermercato:(filter!=="Tutti"?filter:"Qualsiasi"));
   $("item-title").textContent=editId?"Modifica articolo":"Nuovo articolo";
   $("item-save").textContent=editId?"Salva":"Aggiungi";
@@ -154,13 +159,35 @@ $("q-minus").addEventListener("click",()=>$("f-qta").value=Math.max(1,(parseInt(
 $("q-plus").addEventListener("click",()=>$("f-qta").value=(parseInt($("f-qta").value)||0)+1);
 $("form-item").addEventListener("submit",async e=>{
   e.preventDefault();const nome=$("f-nome").value.trim();if(!nome)return;
-  const data={nome,quantita:Math.max(1,parseInt($("f-qta").value)||1),prezzoStimato:num($("f-prezzo").value),categoria:catRaw($("f-cat").value),supermercato:SUPRAW[$("f-sup").value]};
+  const data={nome,quantita:Math.max(1,parseInt($("f-qta").value)||1),prezzoStimato:num($("f-prezzo").value),categoria:catRaw($("f-cat").value),supermercato:SUPRAW[$("f-sup").value],note:$("f-note").value.trim()};
   const id=editId;
   // addDoc/updateDoc: con la cache offline la modifica appare subito; non aspettiamo il server
   const p=id?save(()=>updateDoc(ref(id),data)):save(()=>addDoc(col,{...data,completato:false,dataAggiunta:Timestamp.now(),aggiuntoDa:me||"",archiviato:false}));
   show(null);toast(id?"Articolo aggiornato":nome+" aggiunto");await p;
 });
-$("item-del").addEventListener("click",()=>{const id=editId;if(!id)return;save(()=>deleteDoc(ref(id)));show(null);toast("Articolo eliminato")});
+$("item-del").addEventListener("click",()=>{const id=editId;if(!id)return;const it=items.find(x=>x.id===id);const raw=it&&it._raw;
+  save(()=>deleteDoc(ref(id)));show(null);
+  toast((it?it.nome:"Articolo")+" eliminato",raw?{label:"Annulla",fn:()=>save(()=>setDoc(ref(id),raw))}:null)});
+
+/* ---------- Prodotti frequenti ---------- */
+function frequenti(){
+  const inLista=new Set(items.filter(i=>!i.archiviato&&!i.completato).map(i=>norm(i.nome)));
+  const m=new Map();
+  for(const i of items){const k=norm(i.nome);if(!k||inLista.has(k))continue;
+    const e=m.get(k)||{n:0,last:null};e.n++;if(!e.last||(i.dataAggiunta||0)>(e.last.dataAggiunta||0))e.last=i;m.set(k,e)}
+  return[...m.values()].filter(e=>e.n>=2).sort((x,y)=>y.n-x.n).slice(0,12).map(e=>e.last);
+}
+function renderFreq(){
+  const f=editId?[]:frequenti();
+  $("freq-w").classList.toggle("hidden",!f.length);
+  $("freq").innerHTML=f.map(i=>`<button type="button" data-fid="${esc(i.id)}" dir="auto">${esc(catOf(i.categoria)[1])} ${esc(i.nome)}</button>`).join("");
+}
+$("freq").addEventListener("click",e=>{
+  const b=e.target.closest("[data-fid]");if(!b||b.classList.contains("ok"))return;
+  const i=items.find(x=>x.id===b.dataset.fid);if(!i)return;
+  save(()=>addDoc(col,{nome:i.nome,quantita:i.quantita||1,prezzoStimato:i.prezzoStimato||0,categoria:catRaw(i.categoria),supermercato:SUPRAW[i.supermercato],note:i.note||"",completato:false,dataAggiunta:Timestamp.now(),aggiuntoDa:me||"",archiviato:false}));
+  b.classList.add("ok");b.textContent="✓ "+i.nome;
+});
 
 function openPrice(it){
   priceId=it.id;const est=it.prezzoStimato*it.quantita;
@@ -197,13 +224,44 @@ $("msg-send").addEventListener("click",async()=>{
   if(!me){show("ov-who");return}
   if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
   const p=partner();show(null);toast("Invio a "+p+"…");
+  esitoNotifica(p,await notifica(p,testo));
+});
+async function notifica(a,testo){
   try{
     const tok=await authRef.currentUser.getIdToken();
-    const r=await fetch(FUNZIONE,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({a:p,da:me,testo})});
-    const j=await r.json().catch(()=>({}));const st=j.stato||("errore "+r.status);
-    toast(st.startsWith("inviata")?"Notifica inviata a "+p+" ✓":st==="nessun dispositivo"?p+" non ha ancora attivato le notifiche":"Notifica non inviata: "+st);
-  }catch(e){console.error(e);toast("Non riesco a raggiungere il server delle notifiche")}
+    const r=await fetch(FUNZIONE,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({a,da:me,testo})});
+    const j=await r.json().catch(()=>({}));return j.stato||("errore "+r.status);
+  }catch(e){console.error(e);return "server non raggiungibile"}
+}
+function esitoNotifica(p,st){toast(st.startsWith("inviata")?"Notifica inviata a "+p+" ✓":st==="nessun dispositivo"?p+" non ha ancora attivato le notifiche":"Notifica non inviata: "+st)}
+
+/* ---------- Vado a fare la spesa ---------- */
+let spesa=null;
+const spesaRef=()=>doc(sub("stato"),"spesa");
+const minuti=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?"adesso":m<60?`da ${m} min`:`da ${Math.floor(m/60)} h ${m%60} min`};
+function renderSpesa(){
+  const b=$("shop-banner");const attiva=spesa&&spesa.chi&&Date.now()-spesa.t<4*3600e3;
+  b.classList.toggle("hidden",!attiva);$("btn-shop").classList.toggle("hidden",!!attiva);
+  if(!attiva)return;
+  b.setAttribute("style",supStyle(spesa.dove));
+  const io=spesa.chi===me;
+  b.innerHTML=`<span>🛒 ${io?"Sei":esc(spesa.chi)+" è"} ${spesa.dove==="Qualsiasi"?"a fare la spesa":"da "+esc(spesa.dove)} · ${minuti(spesa.t)}</span>${io?'<button id="shop-end">Ho finito</button>':""}`;
+}
+setInterval(renderSpesa,60000);
+$("btn-shop").addEventListener("click",()=>{
+  if(!me){show("ov-who");return}
+  $("shop-hint").textContent=`Avviso ${partner()}, così può aggiungere quello che manca.`;
+  $("shop-g").innerHTML=SUP.map(x=>`<button type="button" data-shop="${esc(x)}" style="${supStyle(x)}"><i></i>${x==="Qualsiasi"?"Altro":esc(x)}</button>`).join("");
+  show("ov-shop");
 });
+$("shop-g").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-shop]");if(!b)return;const dove=b.dataset.shop;show(null);
+  if(!await save(()=>setDoc(spesaRef(),{chi:me,dove,da:Timestamp.now()})))return;
+  if(dove!=="Qualsiasi"){filter=dove;renderChips();renderList()}
+  const p=partner();toast("Avviso "+p+"…");
+  esitoNotifica(p,await notifica(p,`${me} sta andando a fare la spesa${dove==="Qualsiasi"?"":" da "+dove}. Ti serve qualcosa? Aggiungilo alla lista!`));
+});
+$("shop-banner").addEventListener("click",e=>{if(e.target.closest("#shop-end"))save(()=>deleteDoc(spesaRef()))});
 
 /* ---------- Attiva notifiche su questo telefono ---------- */
 const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -258,7 +316,7 @@ function renderMe(){
   $("hello").textContent=me?`Ciao ${me}! La nostra lista della spesa`:"La nostra lista della spesa";
   document.querySelectorAll("#me-seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.me===me));
 }
-document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=>{me=b.dataset.me;ls.set("cb_me",me);renderMe();renderList();refreshNotif();if(openModal==="ov-who")show(null)}));
+document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=>{me=b.dataset.me;ls.set("cb_me",me);renderMe();renderList();refreshNotif();renderSpesa();if(openModal==="ov-who")show(null)}));
 for(const p of["Lena","Payam"]){const e=$("s-tel-"+p);e.value=ls.get("cb_tel_"+p,"");e.addEventListener("change",()=>ls.set("cb_tel_"+p,e.value.trim()))}
 $("s-sup").value=filter;$("s-sup").addEventListener("change",e=>{ls.set("cb_sup",e.target.value);filter=e.target.value;renderChips();renderList()});
 
@@ -286,6 +344,7 @@ if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("IN
   onAuthStateChanged(auth,u=>{
     if(!u||col)return;
     col=collection(db,"liste",LISTA_ID,"articoli");
+    onSnapshot(spesaRef(),s=>{const d=s.data&&s.data();spesa=d?{chi:d.chi,dove:d.dove,t:ms(d.da)||Date.now()}:null;renderSpesa()},()=>{});
     onSnapshot(sub("dispositivi"),s=>{devices=s.docs.map(d=>({id:d.id,persona:d.data().persona}));refreshNotif()},()=>{});
     onSnapshot(col,{includeMetadataChanges:true},s=>{
       items=s.docs.map(fromDoc);loaded=true;

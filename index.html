@@ -79,7 +79,7 @@ main.wrap{padding-top:18px}
 .chk span{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--pur2);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700}
 .row.done .chk span{background:var(--pur2)}
 .row .tx{flex:1}
-.row .nm{font-weight:600;overflow-wrap:anywhere}
+.row .nm{font-weight:600;overflow-wrap:anywhere;text-align:left}
 .row.done .nm{text-decoration:line-through;color:var(--mute)}
 .row .mt{font-size:13px;color:var(--mute);margin-top:2px}
 .row .pr{font-weight:700;font-size:15px;white-space:nowrap}
@@ -94,7 +94,8 @@ main.wrap{padding-top:18px}
 <main class="wrap">
 <section id="v-lista">
 <div class="chips" id="chips"></div>
-<div class="sum"><div><small>Da comprare</small><b id="cnt">0 articoli</b><small id="est"></small></div><button class="notify" id="btn-notify">Avvisa Lena</button></div>
+<div id="shop-banner" class="banner hidden"></div>
+<div class="sum"><div><small>Da comprare</small><b id="cnt">0 articoli</b><small id="est"></small></div><div class="sumb"><button class="notify" id="btn-notify">Avvisa Lena</button><button class="notify alt" id="btn-shop">🛒 Vado a fare la spesa</button></div></div>
 <div id="list"></div>
 <button class="fab" id="fab" aria-label="Aggiungi articolo">+</button>
 </section>
@@ -178,15 +179,26 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 .who{display:grid;gap:12px;margin-top:8px}
 .who button{padding:18px;border-radius:16px;background:var(--soft);font:700 22px Fredoka,sans-serif}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom));background:#1c0d3a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom));background:#1c0d3a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:92vw;text-align:center;display:flex;align-items:center;gap:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#toast button{color:var(--acc);font-weight:700;padding:6px 4px;min-height:36px;flex:none}
+.sumb{display:flex;flex-direction:column;gap:8px;flex:none}
+.notify.alt{background:transparent;border:1.5px solid var(--pur2);color:var(--pur2)}
+.banner{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;margin-bottom:12px;background:var(--c,var(--pur2));color:var(--t,#fff);font-weight:600}
+.banner span{flex:1}.banner button{background:rgba(255,255,255,.22);color:inherit;border-radius:10px;padding:8px 12px;font-weight:700;min-height:40px;flex:none}
+.freq{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 16px;padding:2px 18px 4px;scrollbar-width:none}.freq::-webkit-scrollbar{display:none}
+.freq button{flex:none;padding:8px 12px;border-radius:999px;background:var(--soft);font-weight:600;font-size:14px;min-height:40px}
+.freq button.ok{background:var(--acc);color:#1c0d3a}
+.row .note{font-size:13px;color:var(--mute);font-style:italic;margin-top:2px;overflow-wrap:anywhere}
 </style>
 
 <div class="ov hidden" id="ov-item"><form class="sheet" id="form-item">
 <h2 id="item-title">Nuovo articolo</h2>
+<div id="freq-w"><span class="flabel">Frequenti · un tocco e sono in lista</span><div class="freq" id="freq"></div></div>
 <div class="field"><label for="f-nome">Prodotto</label><input id="f-nome" required autocomplete="off" placeholder="Es. Latte"></div>
 <div class="two field"><div><span class="flabel">Quantità</span><div class="step"><button type="button" id="q-minus" aria-label="Meno">−</button><input id="f-qta" inputmode="numeric" value="1" aria-label="Quantità"><button type="button" id="q-plus" aria-label="Più">+</button></div></div>
 <div><label for="f-prezzo">Prezzo stimato (€ cad.)</label><input id="f-prezzo" inputmode="decimal" placeholder="0,00"></div></div>
 <div class="field"><label for="f-cat">Categoria <span id="cat-hint" class="hint hidden" style="font-weight:600;color:var(--pur2)">· suggerita</span></label><select id="f-cat"></select></div>
+<div class="field"><label for="f-note">Note <span style="font-weight:500;color:var(--mute)">(facoltative)</span></label><input id="f-note" autocomplete="off" placeholder="Es. senza lattosio, marca Barilla"></div>
 <div class="field"><span class="flabel">Supermercato</span><div class="supg" id="f-sup-g" role="radiogroup" aria-label="Supermercato"></div><input type="hidden" id="f-sup"></div>
 <div class="acts"><button type="button" class="sec" data-close>Annulla</button><button type="submit" class="pri" id="item-save">Aggiungi</button></div>
 <button type="button" class="del hidden" id="item-del">Elimina articolo</button>
@@ -213,8 +225,15 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <div class="who"><button data-me="Payam">Payam</button><button data-me="Lena">Lena</button></div>
 </div></div>
 
+<div class="ov hidden" id="ov-shop"><div class="sheet">
+<h2>Dove vai?</h2>
+<p class="hint" id="shop-hint" style="margin:-6px 0 14px"></p>
+<div class="supg" id="shop-g"></div>
+<button class="del" style="color:var(--mute)" data-close>Annulla</button>
+</div></div>
+
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
