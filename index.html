@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ChiBekharim?!</title>
+<meta name="theme-color" content="#4a2396">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ChiBekharim">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f1fc,#130c20);--card:light-dark(#ffffff,#1f1636);--ink:light-dark(#1d1230,#f1ecfa);--mute:light-dark(#6b5f80,#a99cc2);--line:light-dark(#e5ddf2,#342852);--pur:#4a2396;--pur2:light-dark(#5b2bb5,#9b72f0);--acc:#a6e05a;--red:#e2405a;--soft:light-dark(#efe8fb,#2a1f45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pur);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 22px}
+.hd{display:flex;align-items:center;gap:14px}
+.hd svg{width:84px;height:84px;flex:none}
+.hd h1{font:700 34px/1.05 Fredoka,sans-serif;margin:0}
+.hd p{margin:4px 0 0;color:#d9ccf5;font-size:14px}
+#sync{display:inline-block;margin-top:6px;font-size:13px;color:var(--acc)}
+</style>
+<header><div class="wrap hd">
+<svg viewBox="0 0 120 120" aria-hidden="true">
+<g fill="#8fd16a" stroke="#1c0d3a" stroke-width="2">
+<g transform="rotate(-18 22 26)"><rect x="8" y="19" width="28" height="15" rx="2"/><circle cx="22" cy="26.5" r="4" fill="none"/></g>
+<g transform="rotate(22 100 92)"><rect x="86" y="85" width="28" height="15" rx="2"/><circle cx="100" cy="92.5" r="4" fill="none"/></g>
+<g transform="rotate(-8 98 20)"><rect x="88" y="13" width="22" height="12" rx="2"/></g>
+</g>
+<g transform="rotate(35 60 62)">
+<path d="M50 92 L60 117 L70 92Z" fill="#ff9d3c"/><path d="M54 92 L60 107 L66 92Z" fill="#ffe066"/>
+<path d="M43 68 L29 94 L46 89Z" fill="#e2405a" stroke="#1c0d3a" stroke-width="2.5"/>
+<path d="M77 68 L91 94 L74 89Z" fill="#e2405a" stroke="#1c0d3a" stroke-width="2.5"/>
+<path d="M60 10 C81 28 83 60 76 92 H44 C37 60 39 28 60 10Z" fill="#f4f1fa" stroke="#1c0d3a" stroke-width="3"/>
+<path d="M50 30 l4-7 4 7 4-7 4 7 4-7" fill="none" stroke="#7a3fe0" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="60" cy="54" r="15" fill="#7fd3ff" stroke="#1c0d3a" stroke-width="3"/>
+<path d="M48 60 C48 44 56 40 64 42 C72 44 74 52 72 58 C70 64 60 66 48 62Z" fill="#8a4ff0" stroke="#1c0d3a" stroke-width="2.5"/>
+<circle cx="64" cy="49" r="3.2" fill="#fff"/><circle cx="64.8" cy="49" r="1.6" fill="#1c0d3a"/>
+<path d="M56 58 l2 3 2-3 2 3 2-3" fill="#fff" stroke="#1c0d3a" stroke-width="1.2"/>
+</g>
+</svg>
+<div><h1>ChiBekharim?!</h1><p id="hello">La nostra lista della spesa</p><span id="sync">Connessione…</span></div>
+</div></header>
+
+<style>
+main{padding-top:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+.chips button{flex:none;padding:9px 14px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-weight:600;font-size:14px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--pur2);border-color:var(--pur2);color:#fff}
+.sum{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:12px 16px;margin-bottom:14px}
+.sum b{font-size:22px}.sum small{color:var(--mute);display:block;font-size:13px}
+.notify{background:var(--pur2);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;min-height:44px}
+.cat{margin:18px 0 6px;font-weight:700;font-size:14px;color:var(--mute)}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 6px;margin-bottom:6px}
+.chk{width:44px;height:44px;flex:none;display:grid;place-items:center}
+.chk span{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--pur2);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700}
+.row.done .chk span{background:var(--pur2)}
+.row .tx{flex:1}
+.row .nm{font-weight:600;overflow-wrap:anywhere}
+.row.done .nm{text-decoration:line-through;color:var(--mute)}
+.row .mt{font-size:13px;color:var(--mute)}
+.row .pr{font-weight:700;font-size:15px;white-space:nowrap}
+.edit{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--mute)}
+.edit svg{width:20px;height:20px}
+.donehd{display:flex;justify-content:space-between;align-items:center;margin:26px 0 6px}
+.donehd button{color:var(--pur2);font-weight:600;font-size:14px;min-height:44px;padding:0 4px}
+.empty{text-align:center;color:var(--mute);padding:36px 12px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.fab{position:fixed;right:max(18px,calc(50% - 342px));bottom:calc(96px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;background:var(--acc);color:#1c0d3a;font-size:34px;font-weight:700;box-shadow:0 6px 18px rgba(30,10,60,.3);z-index:5}
+</style>
+<main class="wrap">
+<section id="v-lista">
+<div class="chips" id="chips"></div>
+<div class="sum"><div><small>Da comprare</small><b id="cnt">0 articoli</b><small id="est"></small></div><button class="notify" id="btn-notify">Avvisa Lena</button></div>
+<div id="list"></div>
+<button class="fab" id="fab" aria-label="Aggiungi articolo">+</button>
+</section>
+
+<style>
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mnav button{width:44px;height:44px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:20px}
+.mnav h2{font:700 24px/1.1 Fredoka,sans-serif;margin:0;text-transform:capitalize}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.kpi small{color:var(--mute);font-size:13px;display:block}
+.kpi b{font-size:28px;line-height:1.1}
+.kpi.real{background:var(--pur);color:#fff;border-color:var(--pur)}.kpi.real small{color:#d9ccf5}
+.diff{font-size:14px;margin:2px 0 18px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:16px}
+.bar{margin:8px 0}
+.bar .lb{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.bar .tr{height:10px;border-radius:6px;background:var(--soft);margin-top:4px;overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:6px;background:var(--pur2)}
+.bar .tr i.e{background:var(--acc)}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+<section id="v-spese" class="hidden">
+<div class="mnav"><button id="m-prev" aria-label="Mese precedente">‹</button><h2 id="m-title"></h2><button id="m-next" aria-label="Mese successivo">›</button></div>
+<div class="big"><div class="kpi real"><small>Speso davvero</small><b id="k-real">€0</b></div><div class="kpi"><small>Stimato</small><b id="k-est">€0</b></div></div>
+<p class="diff" id="k-diff"></p>
+<div class="card"><h3>Per categoria</h3><div id="by-cat"></div></div>
+<div class="card"><h3>Per supermercato</h3><div id="by-sup"></div></div>
+<div class="card"><h3>Ultimi 6 mesi</h3><div class="leg"><span><i style="background:var(--pur2)"></i>Reale</span><span><i style="background:var(--acc)"></i>Stimato</span></div><div id="hist"></div></div>
+</section>
+
+<style>
+.set label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.set .card p{margin:6px 0 0;font-size:13px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;min-height:48px}
+.seg button[aria-pressed=true]{background:var(--pur2);border-color:var(--pur2);color:#fff}
+.field{margin-bottom:12px}
+</style>
+<section id="v-imp" class="hidden set">
+<div class="card"><label>Chi sei su questo telefono?</label><div class="seg" id="me-seg"><button data-me="Payam">Payam</button><button data-me="Lena">Lena</button></div></div>
+<div class="card"><div class="field"><label for="s-tel-Lena">Numero di Lena</label><input id="s-tel-Lena" type="tel" inputmode="tel" placeholder="+39 …"></div>
+<div class="field"><label for="s-tel-Payam">Numero di Payam</label><input id="s-tel-Payam" type="tel" inputmode="tel" placeholder="+39 …"></div>
+<p>Servono per il pulsante «Avvisa». Restano salvati solo su questo telefono.</p></div>
+<div class="card"><label for="s-sup">Supermercato preferito all'apertura</label><select id="s-sup"></select></div>
+<div class="card"><label>Aggiungere alla schermata Home</label><p>In Safari tocca Condividi e poi «Aggiungi alla schermata Home»: si apre a tutto schermo con l'icona del dinosauro e funziona anche senza connessione.</p></div>
+</section>
+</main>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav.tabs div{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav.tabs button{padding:10px 4px 12px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:60px}
+nav.tabs svg{width:24px;height:24px}
+nav.tabs button[aria-current=page]{color:var(--pur2)}
+</style>
+<nav class="tabs"><div>
+<button data-tab="lista" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11"/></svg>Lista</button>
+<button data-tab="spese"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Spese</button>
+<button data-tab="imp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Impostazioni</button>
+</div></nav>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,8,40,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto}
+@media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
+.sheet h2{font:700 24px/1.1 Fredoka,sans-serif;margin:0 0 14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.step{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.step button{width:46px;height:46px;font-size:22px;font-weight:700;background:var(--soft)}
+.step input{border:0;text-align:center;border-radius:0;padding:10px 4px}
+.acts{display:flex;gap:10px;margin-top:16px}
+.acts button,.acts a{flex:1;min-height:48px;border-radius:12px;font-weight:700;display:grid;place-items:center;text-decoration:none}
+.pri{background:var(--pur2);color:#fff}.sec{background:var(--soft);color:var(--ink)}
+.del{color:var(--red);font-weight:600;margin-top:12px;min-height:44px;width:100%}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.who{display:grid;gap:12px;margin-top:8px}
+.who button{padding:18px;border-radius:16px;background:var(--soft);font:700 22px Fredoka,sans-serif}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom));background:#1c0d3a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+</style>
+
+<div class="ov hidden" id="ov-item"><form class="sheet" id="form-item">
+<h2 id="item-title">Nuovo articolo</h2>
+<div class="field"><label class="lbl" for="f-nome"><b>Prodotto</b></label><input id="f-nome" required autocomplete="off" placeholder="Es. Latte"></div>
+<div class="two field"><div><b>Quantità</b><div class="step"><button type="button" id="q-minus" aria-label="Meno">−</button><input id="f-qta" inputmode="numeric" value="1" aria-label="Quantità"><button type="button" id="q-plus" aria-label="Più">+</button></div></div>
+<div><label for="f-prezzo"><b>Prezzo stimato (€ cad.)</b></label><input id="f-prezzo" inputmode="decimal" placeholder="0,00"></div></div>
+<div class="field"><label for="f-cat"><b>Categoria</b></label><select id="f-cat"></select></div>
+<div class="field"><label for="f-sup"><b>Supermercato</b></label><select id="f-sup"></select></div>
+<div class="acts"><button type="button" class="sec" data-close>Annulla</button><button type="submit" class="pri" id="item-save">Aggiungi</button></div>
+<button type="button" class="del hidden" id="item-del">Elimina articolo</button>
+</form></div>
+
+<div class="ov hidden" id="ov-price"><form class="sheet" id="form-price">
+<h2>Quanto hai speso?</h2>
+<p class="hint" id="price-info"></p>
+<div class="field" style="margin-top:12px"><label for="p-reale"><b>Prezzo reale totale (€)</b></label><input id="p-reale" inputmode="decimal"></div>
+<div class="acts"><button type="button" class="sec" id="price-skip">Salta</button><button type="submit" class="pri">Conferma</button></div>
+</form></div>
+
+<div class="ov hidden" id="ov-msg"><div class="sheet">
+<h2 id="msg-title">Avvisa Lena</h2>
+<textarea id="m-msg" rows="6"></textarea>
+<p class="hint" id="msg-hint"></p>
+<div class="acts"><button class="sec" id="msg-copy">Copia testo</button><a class="pri" id="msg-sms" href="#" target="_top">Apri Messaggi</a></div>
+<button class="del" style="color:var(--mute)" data-close>Chiudi</button>
+</div></div>
+
+<div class="ov hidden" id="ov-who"><div class="sheet">
+<h2>Chi sei?</h2><p class="hint">Serve per sapere a chi mandare gli avvisi. Puoi cambiarlo nelle Impostazioni.</p>
+<div class="who"><button data-me="Payam">Payam</button><button data-me="Lena">Lena</button></div>
+</div></div>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

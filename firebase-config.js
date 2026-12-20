@@ -1,0 +1,10 @@
+// Configurazione web del progetto Firebase "chibekharim".
+// Non è una password: è normale che stia nei file pubblici dell'app.
+export const firebaseConfig = {
+  apiKey: "AIzaSyB3Myqppxp9QD6mN_463EO5uTcgtfVAtv8",
+  authDomain: "chibekharim.firebaseapp.com",
+  projectId: "chibekharim",
+  storageBucket: "chibekharim.firebasestorage.app",
+  messagingSenderId: "125470367534",
+  appId: "1:125470367534:web:39d946684a2fe633e8e4bf"
+};

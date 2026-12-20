@@ -1,0 +1,212 @@
+// ChiBekharim?! — web app (PWA) con Firebase Firestore
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, Timestamp, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+// Stesso percorso dati della vecchia app iPhone
+const LISTA_ID = "lista_famiglia";
+
+const CATS=[["frutta","🍎","Frutta e Verdura"],["carne","🥩","Carne e Pesce"],["latticini","🧀","Latticini"],["pane","🍞","Pane e Cereali"],["bevande","🥤","Bevande"],["dolci","🍫","Dolci"],["pulizia","🧹","Pulizia"],["altro","📦","Altro"]];
+const SUP=["Lidl","Esselunga","IperLaGrande","Vicino Casa","Qualsiasi"];
+// Valori salvati come nella vecchia app (rawValue degli enum Swift)
+const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Vicino Casa":"🏠 Vicino Casa"};
+const catRaw=k=>{const c=CATS.find(c=>c[0]===k)||CATS[7];return c[1]+" "+c[2]};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=n=>(+n||0).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+const num=v=>{const n=parseFloat(String(v||"").replace(",","."));return isFinite(n)?n:0};
+const ls={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const catOf=k=>CATS.find(c=>c[0]===k)||CATS[7];
+const ms=t=>t==null?null:typeof t==="number"?t:t.toMillis?t.toMillis():t.seconds!=null?t.seconds*1000:null;
+
+// Converte un documento Firestore (vecchio o nuovo formato) in un articolo
+function fromDoc(d){
+  const x=d.data();const cs=String(x.categoria||"");const ss=String(x.supermercato||"");
+  return{id:d.id,nome:x.nome||"",quantita:x.quantita||1,prezzoStimato:+x.prezzoStimato||0,
+    prezzoReale:x.prezzoReale==null?null:+x.prezzoReale,completato:!!x.completato,
+    categoria:(CATS.find(c=>cs===c[0]||cs.includes(c[2]))||CATS[7])[0],
+    supermercato:SUP.find(s=>ss===s||ss.includes(s))||"Qualsiasi",
+    dataAggiunta:ms(x.dataAggiunta),dataAcquisto:ms(x.dataAcquisto),aggiuntoDa:x.aggiuntoDa||"",archiviato:!!x.archiviato};
+}
+
+let col=null,items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
+let me=ls.get("cb_me",""),filter=ls.get("cb_sup","Tutti");
+let view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hidden"),2600)}
+const setSync=t=>$("sync").textContent=t;
+const partner=()=>me==="Lena"?"Payam":"Lena";
+const ref=id=>doc(col,id);
+
+async function save(fn){
+  if(!col){toast("Non sono ancora connesso, riprova tra poco");return false}
+  try{await fn();return true}catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"Permesso negato: controlla le regole Firestore":"Salvataggio non riuscito, riprova");return false}
+}
+
+/* ---------- Lista ---------- */
+function renderChips(){
+  $("chips").innerHTML=["Tutti",...SUP.filter(s=>s!=="Qualsiasi")].map(s=>`<button data-sup="${esc(s)}" aria-pressed="${s===filter}">${esc(s)}</button>`).join("");
+}
+const pen='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+function rowHtml(i){
+  const est=i.prezzoStimato*i.quantita;
+  const price=i.completato&&i.prezzoReale!=null?eur(i.prezzoReale):(est?"~"+eur(est):"");
+  const meta=[i.quantita+"×",i.supermercato!=="Qualsiasi"?i.supermercato:"",i.aggiuntoDa?"da "+i.aggiuntoDa:""].filter(Boolean).join(" · ");
+  return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm">${esc(i.nome)}</div><div class="mt">${esc(meta)}</div></div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
+}
+function renderList(){
+  $("btn-notify").textContent="Avvisa "+partner();
+  const vis=items.filter(i=>!i.archiviato&&(filter==="Tutti"||i.supermercato===filter||i.supermercato==="Qualsiasi"));
+  const todo=vis.filter(i=>!i.completato).sort((a,b)=>(a.dataAggiunta||0)-(b.dataAggiunta||0));
+  const done=vis.filter(i=>i.completato).sort((a,b)=>(b.dataAcquisto||0)-(a.dataAcquisto||0));
+  $("cnt").textContent=todo.length+(todo.length===1?" articolo":" articoli");
+  const tot=todo.reduce((s,i)=>s+i.prezzoStimato*i.quantita,0);
+  $("est").textContent=tot?"Stima "+eur(tot):"";
+  let h="";
+  if(!loaded&&!items.length)h='<div class="empty"><b>Carico la lista…</b></div>';
+  else if(!todo.length&&!done.length)h=`<div class="empty"><b>Lista vuota</b>${filter==="Tutti"?"Tocca + per aggiungere il primo articolo.":"Niente da comprare da "+esc(filter)+"."}</div>`;
+  else{
+    for(const c of CATS){const g=todo.filter(i=>i.categoria===c[0]);if(g.length)h+=`<div class="cat">${c[1]} ${c[2]}</div>`+g.map(rowHtml).join("")}
+    if(!todo.length)h+='<div class="empty"><b>Tutto comprato!</b>Bravi 🦖</div>';
+    if(done.length)h+=`<div class="donehd"><div class="cat" style="margin:0">Nel carrello (${done.length})</div><button id="archive">Svuota carrello</button></div>`+done.map(rowHtml).join("");
+  }
+  $("list").innerHTML=h;
+}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-sup]");if(!b)return;filter=b.dataset.sup;renderChips();renderList()});
+$("list").addEventListener("click",async e=>{
+  if(e.target.closest("#archive")){
+    for(const i of items.filter(i=>i.completato&&!i.archiviato)){if(!await save(()=>updateDoc(ref(i.id),{archiviato:true})))return}
+    toast("Carrello svuotato. Le spese restano nella dashboard.");return;
+  }
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const it=items.find(x=>x.id===b.dataset.id);if(!it)return;
+  if(b.dataset.act==="edit")openItem(it);
+  else if(it.completato)save(()=>updateDoc(ref(it.id),{completato:false,prezzoReale:deleteField(),dataAcquisto:deleteField()}));
+  else openPrice(it);
+});
+
+/* ---------- Finestre ---------- */
+function show(id){document.querySelectorAll(".ov").forEach(o=>o.classList.add("hidden"));if(id)$(id).classList.remove("hidden");openModal=id}
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o&&o.id!=="ov-who")show(null)}));
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>show(null)));
+
+$("f-cat").innerHTML=CATS.map(c=>`<option value="${c[0]}">${c[1]} ${c[2]}</option>`).join("");
+$("f-sup").innerHTML=SUP.map(s=>`<option>${s}</option>`).join("");
+$("s-sup").innerHTML=["Tutti",...SUP.filter(s=>s!=="Qualsiasi")].map(s=>`<option>${s}</option>`).join("");
+
+function openItem(it){
+  editId=it?it.id:null;
+  $("f-nome").value=it?it.nome:"";$("f-qta").value=it?it.quantita:1;
+  $("f-prezzo").value=it&&it.prezzoStimato?String(it.prezzoStimato).replace(".",","):"";
+  $("f-cat").value=it?it.categoria:"frutta";$("f-sup").value=it?it.supermercato:(filter!=="Tutti"?filter:"Qualsiasi");
+  $("item-title").textContent=editId?"Modifica articolo":"Nuovo articolo";
+  $("item-save").textContent=editId?"Salva":"Aggiungi";
+  $("item-del").classList.toggle("hidden",!editId);
+  show("ov-item");if(!editId)setTimeout(()=>$("f-nome").focus(),50);
+}
+$("fab").addEventListener("click",()=>openItem(null));
+$("q-minus").addEventListener("click",()=>$("f-qta").value=Math.max(1,(parseInt($("f-qta").value)||1)-1));
+$("q-plus").addEventListener("click",()=>$("f-qta").value=(parseInt($("f-qta").value)||0)+1);
+$("form-item").addEventListener("submit",async e=>{
+  e.preventDefault();const nome=$("f-nome").value.trim();if(!nome)return;
+  const data={nome,quantita:Math.max(1,parseInt($("f-qta").value)||1),prezzoStimato:num($("f-prezzo").value),categoria:catRaw($("f-cat").value),supermercato:SUPRAW[$("f-sup").value]};
+  const id=editId;
+  // addDoc/updateDoc: con la cache offline la modifica appare subito; non aspettiamo il server
+  const p=id?save(()=>updateDoc(ref(id),data)):save(()=>addDoc(col,{...data,completato:false,dataAggiunta:Timestamp.now(),aggiuntoDa:me||"",archiviato:false}));
+  show(null);toast(id?"Articolo aggiornato":nome+" aggiunto");await p;
+});
+$("item-del").addEventListener("click",()=>{const id=editId;if(!id)return;save(()=>deleteDoc(ref(id)));show(null);toast("Articolo eliminato")});
+
+function openPrice(it){
+  priceId=it.id;const est=it.prezzoStimato*it.quantita;
+  $("price-info").textContent=`${it.nome} · ${it.quantita}×`+(est?` · stima ${eur(est)}`:"");
+  $("p-reale").value=est?est.toFixed(2).replace(".",","):"";
+  show("ov-price");
+}
+function buy(withPrice){
+  const id=priceId,v=$("p-reale").value.trim();
+  const data={completato:true,dataAcquisto:Timestamp.now()};
+  data.prezzoReale=withPrice&&v?num(v):deleteField();
+  save(()=>updateDoc(ref(id),data));show(null);
+}
+$("form-price").addEventListener("submit",e=>{e.preventDefault();buy(true)});
+$("price-skip").addEventListener("click",()=>buy(false));
+
+/* ---------- Avviso ---------- */
+function openMsg(){
+  const p=partner();const todo=items.filter(i=>!i.archiviato&&!i.completato);
+  $("msg-title").textContent="Avvisa "+p;
+  $("m-msg").value=`🛒 Ciao ${p}! Ho aggiornato ChiBekharim?!\nDa comprare (${todo.length}): `+todo.slice(0,15).map(i=>i.nome+(i.quantita>1?" ×"+i.quantita:"")).join(", ")+(todo.length>15?"…":"");
+  const tel=ls.get("cb_tel_"+p,"");
+  $("msg-hint").textContent=tel?`Si apre Messaggi verso ${tel}.`:`Aggiungi il numero di ${p} nelle Impostazioni per aprire Messaggi direttamente.`;
+  updSms();show("ov-msg");
+}
+function updSms(){const tel=ls.get("cb_tel_"+partner(),"").replace(/[^\d+]/g,"");$("msg-sms").href="sms:"+tel+"&body="+encodeURIComponent($("m-msg").value);$("msg-sms").removeAttribute("target");$("msg-sms").classList.toggle("hidden",!tel)}
+$("m-msg").addEventListener("input",updSms);
+$("btn-notify").addEventListener("click",openMsg);
+$("msg-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("m-msg").value);toast("Testo copiato")}catch(e){$("m-msg").select();toast("Seleziona e copia il testo")}});
+
+/* ---------- Spese ---------- */
+const sameM=(t,d)=>{if(!t)return false;const x=new Date(t);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()};
+const est=i=>i.prezzoStimato*i.quantita;
+const val=i=>i.prezzoReale!=null?i.prezzoReale:est(i);
+function bars(rows){const max=Math.max(0,...rows.map(r=>r.v));return rows.map(r=>`<div class="bar"><div class="lb"><span>${esc(r.l)}</span><b>${eur(r.v)}</b></div><div class="tr"><i style="width:${max?Math.round(r.v/max*100):0}%"></i></div></div>`).join("")||'<p class="hint">Nessun acquisto questo mese.</p>'}
+function renderSpese(){
+  $("m-title").textContent=view.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+  const b=items.filter(i=>i.completato&&sameM(i.dataAcquisto,view));
+  const S=b.reduce((s,i)=>s+est(i),0),R=b.reduce((s,i)=>s+(i.prezzoReale??0),0);
+  const miss=b.filter(i=>i.prezzoReale==null).length,d=R-S;
+  $("k-real").textContent=eur(R);$("k-est").textContent=eur(S);
+  $("k-diff").textContent=b.length?`${b.length} articoli comprati · ${d>0?"hai speso "+eur(d)+" più del previsto":d<0?"hai risparmiato "+eur(-d)+" sulla stima":"in linea con la stima"}`+(miss?` · ${miss} senza prezzo reale`:""):"Ancora nessun acquisto in questo mese.";
+  const group=(key,lab)=>{const m={};b.forEach(i=>{const k=key(i);m[k]=(m[k]||0)+val(i)});return Object.entries(m).map(([k,v])=>({l:lab(k),v})).sort((a,b)=>b.v-a.v)};
+  $("by-cat").innerHTML=bars(group(i=>i.categoria,k=>{const c=catOf(k);return c[1]+" "+c[2]}));
+  $("by-sup").innerHTML=bars(group(i=>i.supermercato,k=>k));
+  const hs=[];for(let k=5;k>=0;k--){const m=new Date(view.getFullYear(),view.getMonth()-k,1);const x=items.filter(i=>i.completato&&sameM(i.dataAcquisto,m));hs.push({m,r:x.reduce((s,i)=>s+(i.prezzoReale??0),0),e:x.reduce((s,i)=>s+est(i),0)})}
+  const mx=Math.max(1,...hs.map(h=>Math.max(h.r,h.e)));
+  $("hist").innerHTML=hs.map(h=>`<div class="bar"><div class="lb"><span style="text-transform:capitalize">${esc(h.m.toLocaleDateString("it-IT",{month:"short",year:"2-digit"}))}</span><span><b>${eur(h.r)}</b> <span style="color:var(--mute)">/ ${eur(h.e)}</span></span></div><div class="tr"><i style="width:${Math.round(h.r/mx*100)}%"></i></div><div class="tr" style="margin-top:3px"><i class="e" style="width:${Math.round(h.e/mx*100)}%"></i></div></div>`).join("");
+}
+$("m-prev").addEventListener("click",()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);renderSpese()});
+$("m-next").addEventListener("click",()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);renderSpese()});
+
+/* ---------- Impostazioni ---------- */
+function renderMe(){
+  $("hello").textContent=me?`Ciao ${me}! La nostra lista della spesa`:"La nostra lista della spesa";
+  document.querySelectorAll("#me-seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.me===me));
+}
+document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=>{me=b.dataset.me;ls.set("cb_me",me);renderMe();renderList();if(openModal==="ov-who")show(null)}));
+for(const p of["Lena","Payam"]){const e=$("s-tel-"+p);e.value=ls.get("cb_tel_"+p,"");e.addEventListener("change",()=>ls.set("cb_tel_"+p,e.value.trim()))}
+$("s-sup").value=filter;$("s-sup").addEventListener("change",e=>{ls.set("cb_sup",e.target.value);filter=e.target.value;renderChips();renderList()});
+
+/* ---------- Tab ---------- */
+function go(t){tab=t;for(const k of["lista","spese","imp"])$("v-"+k).classList.toggle("hidden",k!==t);
+  document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===t?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  $("fab").classList.toggle("hidden",t!=="lista");if(t==="spese")renderSpese();scrollTo(0,0)}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
+const render=()=>{renderList();if(tab==="spese")renderSpese()};
+
+/* ---------- Avvio ---------- */
+renderChips();renderMe();go("lista");render();
+if(!me)show("ov-who");
+
+if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("INCOLLA")){
+  setSync("Manca la configurazione Firebase");loaded=true;render();
+}else{
+  const app=initializeApp(firebaseConfig);
+  const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  const auth=getAuth(app);
+  const t=setTimeout(()=>setSync(loaded?"Offline: mostro l'ultima copia salvata":"Non riesco a raggiungere la lista…"),10000);
+  onAuthStateChanged(auth,u=>{
+    if(!u||col)return;
+    col=collection(db,"liste",LISTA_ID,"articoli");
+    onSnapshot(col,{includeMetadataChanges:true},s=>{
+      items=s.docs.map(fromDoc);loaded=true;
+      if(!s.metadata.fromCache){clearTimeout(t);setSync("● Sincronizzata")}else if(!navigator.onLine)setSync("Offline: le modifiche partiranno appena torni online");
+      render();
+    },err=>{clearTimeout(t);loaded=true;console.error(err);setSync(err.code==="permission-denied"?"Accesso negato: controlla le regole Firestore":"Sincronizzazione interrotta: riapri l'app");render()});
+  });
+  signInAnonymously(auth).catch(e=>{console.error(e);setSync(e.code==="auth/operation-not-allowed"?"Attiva l'accesso anonimo in Firebase":"Accesso non riuscito: riapri l'app")});
+}
+
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

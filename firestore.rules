@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo chi apre l'app (accesso anonimo Firebase) può leggere e scrivere la lista
+    match /liste/lista_famiglia/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

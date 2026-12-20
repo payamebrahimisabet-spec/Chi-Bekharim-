@@ -1,0 +1,16 @@
+{
+  "name": "ChiBekharim?!",
+  "short_name": "ChiBekharim",
+  "description": "La lista della spesa condivisa di Payam e Lena",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#4a2396",
+  "theme_color": "#4a2396",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
