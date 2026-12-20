@@ -10,4 +10,4 @@ export const firebaseConfig = {
 };
 
 // Chiave per le notifiche push (Impostazioni progetto → Cloud Messaging → Certificati push web)
-export const vapidKey = "INCOLLA_QUI";
+export const vapidKey = "BPg0pLmVO6ASU38QVHZ13aKPAU9fMVB8YrhOKMssUjv9enxsVMxB7Mr-GbNmX67-_vgosfybnn_NdoPkV1_N4I0";
