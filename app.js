@@ -9,11 +9,11 @@ import { firebaseConfig, vapidKey } from "./firebase-config.js";
 const LISTA_ID = "lista_famiglia";
 
 const CATS=[["frutta","🍎","Frutta e Verdura"],["carne","🥩","Carne e Pesce"],["latticini","🧀","Latticini"],["pane","🍞","Pane e Cereali"],["bevande","🥤","Bevande"],["dolci","🍫","Dolci"],["pulizia","🧹","Pulizia"],["altro","📦","Altro"]];
-const SUP=["Lidl","Esselunga","IperLaGrande","Carrefour","Famila","Iperal","Action","Qualsiasi"];
+const SUP=["Lidl","Esselunga","IperLaGrande","Carrefour","Famila","Iperal","Action","Altri","Qualsiasi"];
 // Valori salvati come nella vecchia app (rawValue degli enum Swift)
-const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Carrefour":"🩵 Carrefour","Famila":"🩷 Famila","Iperal":"🟠 Iperal","Action":"🟢 Action"};
+const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Carrefour":"🩵 Carrefour","Famila":"🩷 Famila","Iperal":"🟠 Iperal","Action":"🟢 Action","Altri":"🟤 Altri"};
 // Colori dei supermercati (colore principale del marchio) e colore del testo sopra
-const SUPCOL={"Lidl":["#0050aa","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Carrefour":["#00b3ad","#062b2a"],"Famila":["#e6007e","#ffffff"],"Iperal":["#f39200","#2a1600"],"Action":["#1f9a4a","#ffffff"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
+const SUPCOL={"Lidl":["#0050aa","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Carrefour":["#00b3ad","#062b2a"],"Famila":["#e6007e","#ffffff"],"Iperal":["#f39200","#2a1600"],"Action":["#1f9a4a","#ffffff"],"Altri":["#8b5a2b","#ffffff"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
 const supStyle=s=>{const c=SUPCOL[s]||SUPCOL.Qualsiasi;return `--c:${c[0]};--t:${c[1]}`};
 const catRaw=k=>{const c=CATS.find(c=>c[0]===k)||CATS[7];return c[1]+" "+c[2]};
 

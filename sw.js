@@ -1,7 +1,7 @@
 // Service worker: fa aprire l'app anche senza connessione.
 // Cambia VERSIONE quando pubblichi una nuova versione dei file.
-const VERSIONE = "chibekharim-v16";
-const FILE = ["./", "index.html", "app.js?v=12", "firebase-config.js", "manifest.webmanifest",
+const VERSIONE = "chibekharim-v17";
+const FILE = ["./", "index.html", "app.js?v=13", "firebase-config.js", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
