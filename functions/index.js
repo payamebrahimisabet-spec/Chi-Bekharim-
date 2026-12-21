@@ -50,8 +50,8 @@ functions.http("inviaAvviso", async (req, res) => {
 
 // Sola lettura per il widget di Claude: gli articoli da comprare e chi sta facendo la spesa.
 // Non modifica niente. Restituisce solo nome, quantità, supermercato, categoria e nota.
-const SUP = ["Lidl", "Esselunga", "IperLaGrande", "Carrefour", "Famila", "Iperal", "Action", "Altri"];
-const CAT = [["frutta", "Frutta"], ["carne", "Carne"], ["latticini", "Latticini"], ["pane", "Pane"], ["bevande", "Bevande"], ["dolci", "Dolci"], ["pulizia", "Pulizia"]];
+const SUP = ["Lidl", "Esselunga", "IperLaGrande", "Carrefour", "Famila", "Iperal", "Action", "Amazon", "Ikea", "Altri"];
+const CAT = [["frutta", "Frutta"], ["carne", "Carne"], ["latticini", "Latticini"], ["pane", "Pane"], ["bevande", "Bevande"], ["dolci", "Dolci"], ["pulizia", "Pulizia"], ["casa", "Utensili"]];
 const pulisci = (v, lista) => (String(v || "").includes("Vicino") ? "Carrefour" : lista.find((s) => String(v || "").includes(s))) || "";
 const ms = (t) => (t && t.toMillis ? t.toMillis() : typeof t === "number" ? t : 0);
 

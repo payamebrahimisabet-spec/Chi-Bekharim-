@@ -8,12 +8,12 @@ import { firebaseConfig, vapidKey } from "./firebase-config.js";
 // Stesso percorso dati della vecchia app iPhone
 const LISTA_ID = "lista_famiglia";
 
-const CATS=[["frutta","🍎","Frutta e Verdura"],["carne","🥩","Carne e Pesce"],["latticini","🧀","Latticini"],["pane","🍞","Pane e Cereali"],["bevande","🥤","Bevande"],["dolci","🍫","Dolci"],["pulizia","🧹","Pulizia"],["altro","📦","Altro"]];
-const SUP=["Lidl","Esselunga","IperLaGrande","Carrefour","Famila","Iperal","Action","Altri","Qualsiasi"];
+const CATS=[["frutta","🍎","Frutta e Verdura"],["carne","🥩","Carne e Pesce"],["latticini","🧀","Latticini"],["pane","🍞","Pane e Cereali"],["bevande","🥤","Bevande"],["dolci","🍫","Dolci"],["pulizia","🧹","Pulizia"],["casa","🍳","Utensili di casa"],["altro","📦","Altro"]];
+const SUP=["Lidl","Esselunga","IperLaGrande","Carrefour","Famila","Iperal","Action","Amazon","Ikea","Altri","Qualsiasi"];
 // Valori salvati come nella vecchia app (rawValue degli enum Swift)
-const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Carrefour":"🩵 Carrefour","Famila":"🩷 Famila","Iperal":"🟠 Iperal","Action":"🟢 Action","Altri":"🟤 Altri"};
+const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Carrefour":"🩵 Carrefour","Famila":"🩷 Famila","Iperal":"🟠 Iperal","Action":"🟢 Action","Amazon":"📦 Amazon","Ikea":"🔷 Ikea","Altri":"🟤 Altri"};
 // Colori dei supermercati (colore principale del marchio) e colore del testo sopra
-const SUPCOL={"Lidl":["#0050aa","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Carrefour":["#00b3ad","#062b2a"],"Famila":["#e6007e","#ffffff"],"Iperal":["#f39200","#2a1600"],"Action":["#1f9a4a","#ffffff"],"Altri":["#8b5a2b","#ffffff"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
+const SUPCOL={"Lidl":["#0b2a6f","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Carrefour":["#00b3ad","#062b2a"],"Famila":["#e6007e","#ffffff"],"Iperal":["#ffbe5c","#2a1600"],"Action":["#1f9a4a","#ffffff"],"Amazon":["#ff9900","#1a1200"],"Ikea":["#5ec4f2","#062a44"],"Altri":["#8b5a2b","#ffffff"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
 const supStyle=s=>{const c=SUPCOL[s]||SUPCOL.Qualsiasi;return `--c:${c[0]};--t:${c[1]}`};
 const catRaw=k=>{const c=CATS.find(c=>c[0]===k)||CATS[7];return c[1]+" "+c[2]};
 
@@ -66,7 +66,7 @@ function rowHtml(i){
   return `<div class="row${i.completato?" done":""}" data-drag="${esc(i.id)}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div>${i.note?`<div class="note" dir="auto">${esc(i.note)}</div>`:""}</div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
 }
 function renderList(){
-  if(!$("btn-notify").classList.contains("ok")&&!$("btn-notify").disabled)$("btn-notify").textContent="Avvisa "+partner();
+  for(const id of["btn-notify","btn-notify-w"])if(!$(id).classList.contains("ok")&&!$(id).disabled)$(id).textContent="Avvisa "+partner();
   const vis=items.filter(i=>!i.archiviato&&(filter==="Tutti"||i.supermercato===filter||i.supermercato==="Qualsiasi"));
   const todo=vis.filter(i=>!i.completato).sort((a,b)=>(a.dataAggiunta||0)-(b.dataAggiunta||0));
   const done=vis.filter(i=>i.completato).sort((a,b)=>(b.dataAcquisto||0)-(a.dataAcquisto||0));
@@ -106,6 +106,7 @@ const PAROLE={
  pane:"pane pasta riso farina cereali crackers grissini fette_biscottate fette biscottate spaghetti penne fusilli rigatoni lasagne cous piadin tortill gnocchi pangrattato avena muesli lievito نان برنج ماکارونی پاستا آرد جو اسپاگتی بلغور",
  bevande:"acqua vino birra succo coca aranciata caffè caffe tè tisana spremuta bibita sprite fanta energy آب نوشابه آبمیوه چای قهوه دلستر",
  dolci:"cioccolat biscott nutella gelato torta caramell merendin dolc marmellat miele crostat brioche cornetti wafer snack patatine شکلات بیسکویت کیک شیرینی بستنی آبنبات عسل مربا پفک چیپس",
+ casa:"padell pentol coltell forchett cucchia bicchier tazz piatto piatti_piani tagliere mestol teglia teglie scolapasta apribottigl contenitor barattol vasett tovagli asciugaman lampadin pile batteri scotch forbic grattugi caraff bollitor moka frullator posate stendibianch appendiabit ماهیتابه قابلمه چاقو قاشق چنگال لیوان بشقاب کاسه سینی",
  pulizia:"detersiv sapone shampoo carta_igienica carta igienica scottex spugn candeggina ammorbident sacchetti dentifricio bagnoschiuma guanti lavastoviglie pattumiera ammoniaca sgrassatore deodorante assorbenti pannolini شامپو صابون مایع دستمال پودر خمیردندان کیسه زباله سفیدکننده"
 };
 const KW=Object.entries(PAROLE).flatMap(([c,s])=>s.split(" ").filter(Boolean).map(w=>[w.replace(/_/g," ").toLowerCase(),c])).sort((x,y)=>y[0].length-x[0].length);
@@ -209,26 +210,29 @@ $("price-skip").addEventListener("click",()=>buy(false));
 /* ---------- Avviso (notifica push) ---------- */
 const sub=n=>collection(fdb,"liste",LISTA_ID,n);
 const FUNZIONE="https://europe-west1-chibekharim.cloudfunctions.net/inviaAvviso";
-const TESTO_AVVISO="Amore, ho aggiornato la lista. Gu!";
-let avvisoT=null;
+// Due coppie di pulsanti: lista della spesa e desideri, ognuna col suo messaggio
+const AVVISI={lista:{b:"btn-notify",r:"btn-resend",t:"Amore, ho aggiornato la lista. Gu!"},wish:{b:"btn-notify-w",r:"btn-resend-w",t:"Amore, ho aggiornato la lista dei desideri. Gu!"}};
+const avvisoT={};
 // Stato del pulsante: normale, in invio, inviata (verde con ✓ e «Rimanda»)
-function statoAvviso(s){
-  const b=$("btn-notify"),r=$("btn-resend"),p=partner();
+function statoAvviso(s,k="lista"){
+  const A=AVVISI[k],b=$(A.b),r=$(A.r),p=partner();
   b.classList.toggle("ok",s==="ok");b.disabled=s==="busy";
   b.textContent=s==="busy"?"Invio…":s==="ok"?"✓ Notifica inviata":"Avvisa "+p;
   r.classList.toggle("hidden",s!=="ok");
-  clearTimeout(avvisoT);if(s==="ok")avvisoT=setTimeout(()=>statoAvviso(""),120000);
+  clearTimeout(avvisoT[k]);if(s==="ok")avvisoT[k]=setTimeout(()=>statoAvviso("",k),120000);
 }
-async function inviaAvviso(){
+async function inviaAvviso(k="lista"){
   if(!me){show("ov-who");return}
   if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
-  const p=partner();statoAvviso("busy");
-  const st=await notifica(p,TESTO_AVVISO);
-  if(st.startsWith("inviata"))statoAvviso("ok");
-  else{statoAvviso("");esitoNotifica(p,st)}
+  const p=partner();statoAvviso("busy",k);
+  const st=await notifica(p,AVVISI[k].t);
+  if(st.startsWith("inviata"))statoAvviso("ok",k);
+  else{statoAvviso("",k);esitoNotifica(p,st)}
 }
-$("btn-notify").addEventListener("click",()=>{if(!$("btn-notify").classList.contains("ok"))inviaAvviso()});
-$("btn-resend").addEventListener("click",inviaAvviso);
+for(const k of Object.keys(AVVISI)){
+  $(AVVISI[k].b).addEventListener("click",()=>{if(!$(AVVISI[k].b).classList.contains("ok"))inviaAvviso(k)});
+  $(AVVISI[k].r).addEventListener("click",()=>inviaAvviso(k));
+}
 async function notifica(a,testo){
   try{
     const tok=await authRef.currentUser.getIdToken();
