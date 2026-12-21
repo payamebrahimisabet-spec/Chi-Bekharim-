@@ -498,53 +498,84 @@ $("rc-save").addEventListener("click",async()=>{
 
 /* ---------- Desideri: due liste, Payam e Lena ---------- */
 const ANTEPRIMA="https://europe-west1-chibekharim.cloudfunctions.net/anteprimaLink";
-let wish=[],wChi=null,wDraft=null;
+let wish=[],wChi=null,wDraft=null,wEdit=null;
 const wPer=p=>wish.filter(w=>w.chi===p).sort((x,y)=>(!!x.preso-!!y.preso)||(ms(y.aggiunto)||0)-(ms(x.aggiunto)||0));
+const okImg=u=>/^https:\/\/|^data:image\/(jpeg|png|webp);base64,/.test(u||"");
 function renderWishCounts(){for(const p of["Payam","Lena"]){const n=wPer(p).filter(w=>!w.preso).length;$("wc-"+p).textContent=n?n+(n===1?" desiderio":" desideri"):"vuota"}}
 function renderWish(){
   wChi=wChi||me||"Payam";
   document.querySelectorAll("#wtabs [data-w]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===wChi));
-  $("w-url").placeholder="Incolla un link";
   const l=wPer(wChi),aperti=l.filter(w=>!w.preso),tot=aperti.reduce((s,w)=>s+(+w.prezzo||0),0);
   $("w-tot").textContent=aperti.length?`${aperti.length} ${aperti.length===1?"desiderio":"desideri"}${tot?" · in tutto "+eur(tot):""}`:"";
   $("wlist").innerHTML=l.length?l.map(w=>{
-    const img=/^https:\/\//.test(w.immagine||"")?`<img class="wimg" src="${esc(w.immagine)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;wph&quot;>🎁</div>'">`:'<div class="wph">🎁</div>';
-    const href=/^https?:\/\//.test(w.url||"")?esc(w.url):"#";
-    return `<div class="wcard${w.preso?" preso":""}"><a href="${href}" target="_blank" rel="noopener" style="display:contents;color:inherit;text-decoration:none">${img}<div class="wtx"><b dir="auto">${esc(w.nome||"Senza nome")}</b><div class="wm">${esc(w.negozio||"")}<span class="wchip">${esc(w.tipo||"Online")}</span></div><div class="wp">${w.prezzo?eur(w.prezzo):'<span style="color:var(--mute);font-size:14px;font-weight:600">prezzo non trovato</span>'}${w.preso?' · <span style="color:#2e9e4f;font-size:14px">preso ✓</span>':""}</div></div></a>
-    <div class="wbtn"><button data-wp="${esc(w.id)}" aria-label="${w.preso?"Non ancora preso":"Segna preso"}: ${esc(w.nome||"")}">${w.preso?"↺":"🎁"}</button><button data-wd="${esc(w.id)}" aria-label="Elimina ${esc(w.nome||"")}">🗑</button></div></div>`}).join("")
-    :`<div class="empty"><b>Lista di ${esc(wChi)} vuota</b>Incolla il link di un prodotto: nome, foto, negozio e prezzo li trovo io.</div>`;
+    const img=okImg(w.immagine)?`<img class="wimg" src="${esc(w.immagine)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;wph&quot;>🎁</div>'">`:'<div class="wph">🎁</div>';
+    const inner=`${img}<div class="wtx"><b dir="auto">${esc(w.nome||"Senza nome")}</b><div class="wm">${esc(w.negozio||"")}<span class="wchip">${esc(w.tipo||"Online")}</span></div><div class="wp">${w.prezzo?eur(w.prezzo):'<span style="color:var(--mute);font-size:14px;font-weight:600">prezzo non indicato</span>'}${w.preso?' · <span style="color:#2e9e4f;font-size:14px">acquistato ✓</span>':""}</div></div>`;
+    const body=/^https?:\/\//.test(w.url||"")?`<a href="${esc(w.url)}" target="_blank" rel="noopener" style="display:contents;color:inherit;text-decoration:none">${inner}</a>`:`<div data-we="${esc(w.id)}" style="display:contents">${inner}</div>`;
+    return `<div class="wcard${w.preso?" preso":""}">${body}<div class="wbtn"><button data-wp="${esc(w.id)}" aria-label="${w.preso?"Segna non acquistato":"Segna acquistato"}: ${esc(w.nome||"")}" style="${w.preso?"":"background:#2e9e4f;color:#fff"}">${w.preso?"↺":"✓"}</button><button data-we="${esc(w.id)}" aria-label="Modifica ${esc(w.nome||"")}">✏️</button></div></div>`}).join("")
+    :`<div class="empty"><b>Lista di ${esc(wChi)} vuota</b>Incolla il link di un prodotto o tocca 📷 per uno screenshot: nome, foto, negozio e prezzo li trovo io.</div>`;
 }
 $("wtabs").addEventListener("click",e=>{const b=e.target.closest("[data-w]");if(b){wChi=b.dataset.w;renderWish()}});
 $("wlist").addEventListener("click",e=>{
-  const p=e.target.closest("[data-wp]"),d=e.target.closest("[data-wd]");
-  if(p){const w=wish.find(x=>x.id===p.dataset.wp);if(w)save(()=>updateDoc(doc(sub("wishlist"),w.id),{preso:!w.preso}))}
-  if(d){const w=wish.find(x=>x.id===d.dataset.wd);if(!w)return;const {id,...raw}=w;
-    save(()=>deleteDoc(doc(sub("wishlist"),id)));toast("Desiderio eliminato",{label:"Annulla",fn:()=>save(()=>setDoc(doc(sub("wishlist"),id),raw))})}
+  const p=e.target.closest("[data-wp]"),ed=e.target.closest("[data-we]");
+  if(p){const w=wish.find(x=>x.id===p.dataset.wp);if(w){save(()=>updateDoc(doc(sub("wishlist"),w.id),{preso:!w.preso}));if(!w.preso)toast(`${w.nome} acquistato`,{label:"Annulla",fn:()=>save(()=>updateDoc(doc(sub("wishlist"),w.id),{preso:false}))})}}
+  else if(ed){const w=wish.find(x=>x.id===ed.dataset.we);if(w)apriWish(w)}
 });
+// Apre la scheda: nuovo (dati dall'anteprima) o modifica di un desiderio esistente
+function apriWish(w,stato){
+  wEdit=w&&w.id?w:null;wDraft={url:(w&&w.url)||"",immagine:(w&&w.immagine)||""};
+  $("w-title").textContent=wEdit?"Modifica desiderio":"Nuovo desiderio";
+  $("w-nome").value=(w&&w.nome)||"";$("w-neg").value=(w&&w.negozio)||"";$("w-prezzo").value=w&&w.prezzo?String((+w.prezzo).toFixed(2)).replace(".",","):"";
+  $("w-tipo").value=(w&&w.tipo)||"Online";$("w-link").value=wDraft.url;$("w-preso").checked=!!(w&&w.preso);
+  $("w-preso-row").classList.toggle("hidden",!wEdit);$("w-del").classList.toggle("hidden",!wEdit);
+  const im=okImg(wDraft.immagine);$("w-img").classList.toggle("hidden",!im);$("w-noimg").classList.toggle("hidden",im);if(im)$("w-img").src=wDraft.immagine;
+  $("w-host").textContent=wEdit?(wEdit.chi?"Lista di "+wEdit.chi:""):"Va nella lista di "+wChi;
+  $("w-st").textContent=stato||"";$("w-prev").classList.remove("hidden");$("w-save").disabled=false;show("ov-wish");
+}
+function attesa(t){wEdit=null;wDraft=null;$("w-title").textContent="Nuovo desiderio";$("w-prev").classList.add("hidden");$("w-del").classList.add("hidden");$("w-save").disabled=true;$("w-st").textContent=t;show("ov-wish")}
+async function chiamaAnteprima(body){
+  if(!authRef||!authRef.currentUser)throw new Error("non ancora connesso, riprova tra poco");
+  const tok=await authRef.currentUser.getIdToken();
+  const r=await fetch(ANTEPRIMA,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.errore||("errore "+r.status));return j;
+}
 $("wform").addEventListener("submit",async e=>{
   e.preventDefault();let url=$("w-url").value.trim();
   const m=url.match(/https?:\/\/\S+/);if(m)url=m[0];   // dal testo condiviso tiene solo il link
-  if(!/^https?:\/\//i.test(url)){toast("Incolla un link che inizia con https://");return}
-  if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
-  wDraft=null;$("w-prev").classList.add("hidden");$("w-save").disabled=true;$("w-st").textContent="Leggo la pagina del prodotto…";show("ov-wish");
+  if(!/^https?:\/\//i.test(url)){toast("Incolla un link che inizia con https://, oppure usa 📷");return}
+  attesa("Leggo la pagina del prodotto…");
   try{
-    const tok=await authRef.currentUser.getIdToken();
-    const r=await fetch(ANTEPRIMA,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({url})});
-    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.errore||("errore "+r.status));
-    wDraft={url:j.url||url,immagine:j.immagine||""};
-    $("w-nome").value=j.nome||"";$("w-neg").value=j.negozio||"";$("w-prezzo").value=j.prezzo?String(j.prezzo.toFixed(2)).replace(".",","):"";$("w-tipo").value=j.tipo||"Online";
-    $("w-img").classList.toggle("hidden",!wDraft.immagine);$("w-noimg").classList.toggle("hidden",!!wDraft.immagine);if(wDraft.immagine)$("w-img").src=wDraft.immagine;
-    $("w-host").textContent=wDraft.url;
-    $("w-st").textContent=(j.letta?"Ecco cosa ho trovato":"Il sito non mi ha fatto leggere tutta la pagina: completa tu quello che manca")+`. Va nella lista di ${wChi}.`;
-    $("w-prev").classList.remove("hidden");$("w-save").disabled=false;
-  }catch(err){console.error(err);$("w-st").textContent="Non sono riuscito a leggere il link ("+(err.message||err)+").";}
+    const j=await chiamaAnteprima({url});
+    apriWish({url:j.url||url,immagine:j.immagine||"",nome:j.nome,negozio:j.negozio,prezzo:j.prezzo,tipo:j.tipo},
+      j.letta?"Ecco cosa ho trovato: controlla e salva.":"Il sito non mi ha fatto leggere tutta la pagina: completa tu quello che manca.");
+    $("w-url").value="";
+  }catch(err){console.error(err);$("w-st").textContent="Non sono riuscito a leggere il link ("+(err.message||err)+"). Prova con uno screenshot 📷.";}
+});
+// Da screenshot: legge i dati e ritaglia la foto del prodotto dal riquadro indicato
+async function caricaImg(file){const url=URL.createObjectURL(file);try{return await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url})}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}}
+function jpeg(img,sx,sy,sw,sh,max,q){const k=Math.min(1,max/Math.max(sw,sh)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)}
+$("w-file").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  attesa("Leggo lo screenshot…");
+  try{
+    const img=await caricaImg(f),W=img.naturalWidth,H=img.naturalHeight;
+    const j=await chiamaAnteprima({image:jpeg(img,0,0,W,H,1600,.82).split(",")[1]});
+    let foto="";
+    if(j.box){const [y0,x0,y1,x1]=j.box,sx=x0/1000*W,sy=y0/1000*H,sw=(x1-x0)/1000*W,sh=(y1-y0)/1000*H;if(sw>20&&sh>20)foto=jpeg(img,sx,sy,sw,sh,360,.78)}
+    apriWish({url:j.url||"",immagine:foto,nome:j.nome,negozio:j.negozio,prezzo:j.prezzo,tipo:j.tipo},"Ecco cosa ho letto dallo screenshot: controlla e salva.");
+  }catch(err){console.error(err);$("w-st").textContent="Non sono riuscito a leggere lo screenshot ("+(err.message||err)+").";}
 });
 $("w-img").addEventListener("error",()=>{$("w-img").classList.add("hidden");$("w-noimg").classList.remove("hidden");if(wDraft)wDraft.immagine=""});
 $("wsave").addEventListener("submit",async e=>{
   e.preventDefault();if(!wDraft)return;
-  const p=num($("w-prezzo").value);
-  const d={chi:wChi,url:wDraft.url,immagine:wDraft.immagine,nome:$("w-nome").value.trim()||"Senza nome",negozio:$("w-neg").value.trim(),tipo:$("w-tipo").value,prezzo:p>0?p:null,preso:false,aggiunto:Timestamp.now(),aggiuntoDa:me||""};
-  if(await save(()=>addDoc(sub("wishlist"),d))){show(null);$("w-url").value="";toast("Aggiunto ai desideri di "+wChi)}
+  const p=num($("w-prezzo").value);let link=$("w-link").value.trim();if(link&&!/^https?:\/\//i.test(link))link="https://"+link;
+  const d={nome:$("w-nome").value.trim()||"Senza nome",negozio:$("w-neg").value.trim(),tipo:$("w-tipo").value,prezzo:p>0?p:null,url:link,immagine:wDraft.immagine||""};
+  if(wEdit){d.preso=$("w-preso").checked;if(await save(()=>updateDoc(doc(sub("wishlist"),wEdit.id),d))){show(null);toast("Desiderio aggiornato")}}
+  else if(await save(()=>addDoc(sub("wishlist"),{...d,chi:wChi,preso:false,aggiunto:Timestamp.now(),aggiuntoDa:me||""}))){show(null);toast("Aggiunto ai desideri di "+wChi)}
+});
+$("w-del").addEventListener("click",()=>{
+  const w=wEdit;if(!w)return;const {id,...raw}=w;
+  save(()=>deleteDoc(doc(sub("wishlist"),id)));show(null);
+  toast("Desiderio eliminato",{label:"Annulla",fn:()=>save(()=>setDoc(doc(sub("wishlist"),id),raw))});
 });
 
 /* ---------- Tastiera: le finestre restano sopra la tastiera ---------- */

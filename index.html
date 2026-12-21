@@ -140,7 +140,8 @@ main.wrap{padding-top:18px}
 </style>
 <section id="v-wish" class="hidden">
 <div class="wtabs" id="wtabs"><button data-w="Payam">Payam<small id="wc-Payam"></small></button><button data-w="Lena">Lena<small id="wc-Lena"></small></button></div>
-<form class="wadd" id="wform" novalidate><input id="w-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Incolla il link del prodotto"><button class="notify" type="submit" id="w-go">Aggiungi</button></form>
+<form class="wadd" id="wform" novalidate><input id="w-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Incolla un link"><button class="notify" type="submit" id="w-go">Aggiungi</button><label class="notify alt" for="w-file" style="flex:none;display:grid;place-items:center;padding:0 14px" aria-label="Aggiungi da screenshot">📷</label></form>
+<input type="file" id="w-file" accept="image/*" hidden>
 <p class="wtot" id="w-tot"></p>
 <div id="wlist"></div>
 </section>
@@ -250,15 +251,18 @@ body.dragging{overflow:hidden}
 </style>
 <input type="file" id="rc-file" accept="image/*" hidden>
 <div class="ov hidden" id="ov-wish"><form class="sheet" id="wsave">
-<h2>Nuovo desiderio</h2>
+<h2 id="w-title">Nuovo desiderio</h2>
 <p class="hint" id="w-st"></p>
 <div id="w-prev" class="hidden">
 <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><img id="w-img" class="wimg" alt="" referrerpolicy="no-referrer"><div class="wph hidden" id="w-noimg">🎁</div><div style="flex:1;min-width:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere" id="w-host"></div></div>
 <div class="field"><label for="w-nome">Nome</label><input id="w-nome" autocomplete="off"></div>
 <div class="two field"><div><label for="w-neg">Negozio</label><input id="w-neg" autocomplete="off"></div><div><label for="w-prezzo">Prezzo (€)</label><input id="w-prezzo" inputmode="decimal" placeholder="—"></div></div>
 <div class="field"><label for="w-tipo">Dove si compra</label><select id="w-tipo"><option>Online</option><option>Online e negozio</option><option>Negozio fisico</option></select></div>
+<div class="field"><label for="w-link">Link</label><input id="w-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://… (facoltativo)"></div>
+<label class="rrow" id="w-preso-row" style="border:0;padding:4px 0 8px"><input type="checkbox" id="w-preso"><span class="rn"><b>Acquistato</b><small>Già comprato o regalato</small></span></label>
 </div>
 <div class="acts"><button type="button" class="sec" data-close>Annulla</button><button type="submit" class="pri" id="w-save" disabled>Salva</button></div>
+<button type="button" class="del hidden" id="w-del">Elimina desiderio</button>
 </form></div>
 <div class="ov hidden" id="ov-rc"><div class="sheet">
 <h2>Prezzi dallo scontrino</h2>
@@ -284,6 +288,6 @@ body.dragging{overflow:hidden}
 <div id="ghost" class="hidden" dir="auto"></div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
