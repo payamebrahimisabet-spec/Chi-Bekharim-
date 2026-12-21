@@ -76,3 +76,20 @@ functions.http("listaWidget", async (req, res) => {
   const spesa = s && s.chi && Date.now() - ms(s.da) < 4 * 3600e3 ? { chi: s.chi, dove: pulisci(s.dove, SUP) || "Qualsiasi", da: ms(s.da) } : null;
   res.json({ items, spesa });
 });
+
+// Per il widget: segna un articolo come comprato (o lo rimette in lista).
+// Accetta solo l'id di un articolo esistente; non legge né restituisce altro.
+functions.http("marcaComprato", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (req.method !== "POST") return res.status(405).json({ errore: "solo POST" });
+  const { id, comprato } = req.body || {};
+  if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return res.status(400).json({ errore: "id non valido" });
+  const ref = admin.firestore().doc(`liste/lista_famiglia/articoli/${id}`);
+  const snap = await ref.get();
+  if (!snap.exists) return res.status(404).json({ errore: "articolo non trovato" });
+  const del = admin.firestore.FieldValue.delete();
+  await ref.update(comprato === false
+    ? { completato: false, dataAcquisto: del, prezzoReale: del }
+    : { completato: true, dataAcquisto: admin.firestore.Timestamp.now(), prezzoReale: del });
+  res.json({ ok: true });
+});
