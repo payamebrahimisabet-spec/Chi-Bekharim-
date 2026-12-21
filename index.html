@@ -107,6 +107,8 @@ main.wrap{padding-top:18px}
 <div class="mnav"><button id="m-prev" aria-label="Mese precedente">‹</button><h2 id="m-title"></h2><button id="m-next" aria-label="Mese successivo">›</button></div>
 <div class="big"><div class="kpi real"><small>Speso davvero</small><b id="k-real">€0</b></div><div class="kpi"><small>Stimato</small><b id="k-est">€0</b></div></div>
 <p class="diff" id="k-diff"></p>
+<div class="card" id="budget-card"><h3>Budget del mese</h3><div id="budget"></div></div>
+<div class="card"><h3>Scontrino</h3><p class="hint" style="margin:0 0 12px">Fotografa lo scontrino: l'app trova i prezzi degli articoli comprati e te li fa controllare prima di salvarli.</p><label class="notify rc-btn" for="rc-file" style="display:grid;place-items:center;width:100%">📷 Leggi scontrino</label></div>
 <div class="card"><h3>Per categoria</h3><div id="by-cat"></div></div>
 <div class="card"><h3>Per supermercato</h3><div id="by-sup"></div></div>
 <div class="card"><h3>Ultimi 6 mesi</h3><div class="leg"><span><i style="background:var(--pur2)"></i>Reale</span><span><i style="background:var(--acc)"></i>Stimato</span></div><div id="hist"></div></div>
@@ -122,6 +124,8 @@ main.wrap{padding-top:18px}
 </style>
 <section id="v-imp" class="hidden set">
 <div class="card"><label>Chi sei su questo telefono?</label><div class="seg" id="me-seg"><button data-me="Payam">Payam</button><button data-me="Lena">Lena</button></div></div>
+<div class="card"><label for="s-budget">Budget mensile per la spesa (€)</label><div style="display:flex;gap:8px"><input id="s-budget" inputmode="decimal" placeholder="Es. 600"><button class="notify" id="s-budget-save" style="flex:none;padding:0 18px">Salva</button></div><p>Condiviso tra voi due. All'80% e al 100% arriva un avviso. Lascia vuoto per non usarlo.</p></div>
+<div class="card"><label>Ordine dei reparti</label><p style="margin:0 0 10px">Scegli il supermercato e metti le categorie nell'ordine in cui le trovi nei corridoi. Quando filtri la lista per quel supermercato, segue questo ordine.</p><div class="supg" id="route-g"></div><div id="route" style="margin-top:12px"></div></div>
 <div class="card"><label for="s-sup">Supermercato preferito all'apertura</label><select id="s-sup"></select></div>
 <div class="card"><label>Notifiche su questo telefono</label><button class="notify" id="s-notif" style="width:100%">Attiva notifiche</button><p id="s-notif-st">Così ricevi gli avvisi dell'altra persona. Su iPhone funziona solo aprendo l'app dall'icona sulla schermata Home.</p></div>
 <div class="card"><label>Aggiungere alla schermata Home</label><p>In Safari tocca Condividi e poi «Aggiungi alla schermata Home»: si apre a tutto schermo con l'icona del dinosauro e funziona anche senza connessione.</p></div>
@@ -176,7 +180,7 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <div class="ov hidden" id="ov-item"><form class="sheet" id="form-item">
 <h2 id="item-title">Nuovo articolo</h2>
 <div id="freq-w"><span class="flabel">Frequenti · un tocco e sono in lista</span><div class="freq" id="freq"></div></div>
-<div class="field"><label for="f-nome">Prodotto</label><input id="f-nome" required autocomplete="off" placeholder="Es. Latte"></div>
+<div class="field"><label for="f-nome">Prodotto</label><input id="f-nome" required autocomplete="off" placeholder="Es. Latte"><div id="f-hist" class="hist hidden"></div></div>
 <div class="two field"><div><span class="flabel">Quantità</span><div class="step"><button type="button" id="q-minus" aria-label="Meno">−</button><input id="f-qta" inputmode="numeric" value="1" aria-label="Quantità"><button type="button" id="q-plus" aria-label="Più">+</button></div></div>
 <div><label for="f-prezzo">Prezzo stimato (€ cad.)</label><input id="f-prezzo" inputmode="decimal" placeholder="0,00"></div></div>
 <div class="field"><label for="f-cat">Categoria <span id="cat-hint" class="hint hidden" style="font-weight:600;color:var(--pur2)">· suggerita</span></label><select id="f-cat"></select></div>
@@ -220,10 +224,31 @@ body.dragging{overflow:hidden}
 .dt.over i{background:var(--t)}
 #ghost{position:fixed;left:0;top:0;z-index:26;pointer-events:none;background:var(--acc);color:#1c0d3a;font-weight:700;padding:10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
+<input type="file" id="rc-file" accept="image/*" hidden>
+<div class="ov hidden" id="ov-rc"><div class="sheet">
+<h2>Prezzi dallo scontrino</h2>
+<p class="hint" id="rc-st"></p>
+<div id="rc-list"></div>
+<div class="acts"><button class="sec" data-close>Annulla</button><button class="pri" id="rc-save">Salva prezzi</button></div>
+</div></div>
+<style>
+.hist{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:13px;line-height:1.45}
+.hist b{color:var(--ink)}.hist .best{color:#2e9e4f;font-weight:700}
+.bud{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin:10px 0 8px}.bud i{display:block;height:100%;border-radius:7px;background:var(--pur2)}
+.bud.warn i{background:#f39200}.bud.over i{background:#e2405a}
+.rrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rrow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--pur2)}
+.rrow .rn{flex:1;min-width:0}.rrow .rn b{display:block;overflow-wrap:anywhere}.rrow .rn small{color:var(--mute);font-size:12px}
+.rrow input.rp{width:90px;flex:none;text-align:right}
+.route-r{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.route-r span{flex:1;font-weight:600}.route-r b{color:var(--mute);width:22px}
+.route-r button{width:40px;height:40px;border-radius:10px;background:var(--soft);font-size:18px}
+.route-r button:disabled{opacity:.3}
+</style>
 <div id="dropbar" class="hidden"></div>
 <div id="ghost" class="hidden" dir="auto"></div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=13"></script>
+<script type="module" src="app.js?v=14"></script>
 </body>
 </html>

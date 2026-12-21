@@ -77,7 +77,7 @@ function renderList(){
   if(!loaded&&!items.length)h='<div class="empty"><b>Carico la lista…</b></div>';
   else if(!todo.length&&!done.length)h=`<div class="empty"><b>Lista vuota</b>${filter==="Tutti"?"Tocca + per aggiungere il primo articolo.":"Niente da comprare da "+esc(filter)+"."}</div>`;
   else{
-    for(const c of CATS){const g=todo.filter(i=>i.categoria===c[0]);if(g.length)h+=`<div class="cat">${c[1]} ${c[2]}</div>`+g.map(rowHtml).join("")}
+    for(const c of ordineCat()){const g=todo.filter(i=>i.categoria===c[0]);if(g.length)h+=`<div class="cat">${c[1]} ${c[2]}</div>`+g.map(rowHtml).join("")}
     if(!todo.length)h+='<div class="empty"><b>Tutto comprato!</b>Bravi 🦖</div>';
     if(done.length)h+=`<div class="donehd"><div class="cat" style="margin:0">Nel carrello (${done.length})</div><button id="archive">Svuota carrello</button></div>`+done.map(rowHtml).join("");
   }
@@ -132,6 +132,7 @@ $("f-nome").addEventListener("input",()=>{
   else $("cat-hint").classList.add("hidden");
 });
 $("f-cat").addEventListener("change",()=>{catToccata=true;$("cat-hint").classList.add("hidden")});
+$("f-nome").addEventListener("input",()=>renderStorico($("f-nome").value));
 
 /* ---------- Finestre ---------- */
 function show(id){document.querySelectorAll(".ov").forEach(o=>o.classList.add("hidden"));if(id)$(id).classList.remove("hidden");openModal=id}
@@ -147,7 +148,7 @@ function openItem(it){
   editId=it?it.id:null;catToccata=false;$("cat-hint").classList.add("hidden");
   $("f-nome").value=it?it.nome:"";$("f-qta").value=it?it.quantita:1;
   $("f-prezzo").value=it&&it.prezzoStimato?String(it.prezzoStimato).replace(".",","):"";
-  $("f-note").value=it?it.note:"";renderFreq();
+  $("f-note").value=it?it.note:"";renderFreq();renderStorico(it?it.nome:"");
   $("f-cat").value=it?it.categoria:"frutta";setSup(it?it.supermercato:(filter!=="Tutti"?filter:"Qualsiasi"));
   $("item-title").textContent=editId?"Modifica articolo":"Nuovo articolo";
   $("item-save").textContent=editId?"Salva":"Aggiungi";
@@ -200,6 +201,7 @@ function buy(withPrice){
   const data={completato:true,dataAcquisto:Timestamp.now()};
   data.prezzoReale=withPrice&&v?num(v):deleteField();
   save(()=>updateDoc(ref(id),data));show(null);
+  setTimeout(controllaBudget,1500);
 }
 $("form-price").addEventListener("submit",e=>{e.preventDefault();buy(true)});
 $("price-skip").addEventListener("click",()=>buy(false));
@@ -303,6 +305,7 @@ function renderSpese(){
   $("k-real").textContent=eur(R);$("k-est").textContent=eur(S);
   $("k-diff").textContent=b.length?`${b.length} articoli comprati · ${d>0?"hai speso "+eur(d)+" più del previsto":d<0?"hai risparmiato "+eur(-d)+" sulla stima":"in linea con la stima"}`+(miss?` · ${miss} senza prezzo reale`:""):"Ancora nessun acquisto in questo mese.";
   const group=(key,lab)=>{const m={};b.forEach(i=>{const k=key(i);m[k]=(m[k]||0)+val(i)});return Object.entries(m).map(([k,v])=>({l:lab(k),v})).sort((a,b)=>b.v-a.v)};
+  renderBudget(R+b.filter(i=>i.prezzoReale==null).reduce((s,i)=>s+est(i),0));
   $("by-cat").innerHTML=bars(group(i=>i.categoria,k=>{const c=catOf(k);return c[1]+" "+c[2]}));
   $("by-sup").innerHTML=bars(group(i=>i.supermercato,k=>k),true);
   const hs=[];for(let k=5;k>=0;k--){const m=new Date(view.getFullYear(),view.getMonth()-k,1);const x=items.filter(i=>i.completato&&sameM(i.dataAcquisto,m));hs.push({m,r:x.reduce((s,i)=>s+(i.prezzoReale??0),0),e:x.reduce((s,i)=>s+est(i),0)})}
@@ -372,11 +375,121 @@ document.addEventListener("mousemove",e=>dragMove(e,e.clientX,e.clientY));
 document.addEventListener("mouseup",dragEnd);
 $("list").addEventListener("contextmenu",e=>{if(e.target.closest("[data-drag]"))e.preventDefault()});
 
+/* ---------- Impostazioni condivise: budget e ordine dei reparti ---------- */
+let imp={budget:0,percorsi:{},avvisoBudget:""},routeSup="Esselunga";
+const impRef=()=>doc(sub("stato"),"impostazioni");
+const saveImp=d=>save(()=>setDoc(impRef(),d,{merge:true}));
+function ordineCat(){
+  const o=filter!=="Tutti"&&imp.percorsi[filter];
+  if(!Array.isArray(o)||!o.length)return CATS;
+  const pos=k=>{const x=o.indexOf(k);return x<0?99:x};
+  return [...CATS].sort((p,q)=>pos(p[0])-pos(q[0]));
+}
+function renderImp(){
+  if(document.activeElement!==$("s-budget"))$("s-budget").value=imp.budget?String(imp.budget).replace(".",","):"";
+  $("route-g").innerHTML=SUP.filter(s=>s!=="Qualsiasi").map(s=>`<button type="button" data-rs="${esc(s)}" aria-pressed="${s===routeSup}" style="${supStyle(s)}"><i></i>${esc(s)}</button>`).join("");
+  const o=Array.isArray(imp.percorsi[routeSup])?imp.percorsi[routeSup]:[];
+  const pos=k=>{const x=o.indexOf(k);return x<0?99:x};
+  const list=[...CATS].sort((p,q)=>pos(p[0])-pos(q[0]));
+  $("route").innerHTML=list.map((c,i)=>`<div class="route-r"><b>${i+1}</b><span>${c[1]} ${c[2]}</span><button type="button" data-mv="${c[0]}" data-d="-1" ${i?"":"disabled"} aria-label="Su: ${c[2]}">↑</button><button type="button" data-mv="${c[0]}" data-d="1" ${i<list.length-1?"":"disabled"} aria-label="Giù: ${c[2]}">↓</button></div>`).join("");
+}
+$("route-g").addEventListener("click",e=>{const b=e.target.closest("[data-rs]");if(b){routeSup=b.dataset.rs;renderImp()}});
+$("route").addEventListener("click",e=>{
+  const b=e.target.closest("[data-mv]");if(!b)return;
+  const o=Array.isArray(imp.percorsi[routeSup])?imp.percorsi[routeSup]:[];
+  const pos=k=>{const x=o.indexOf(k);return x<0?99:x};
+  const keys=[...CATS].sort((p,q)=>pos(p[0])-pos(q[0])).map(c=>c[0]);
+  const i=keys.indexOf(b.dataset.mv),j=i+(+b.dataset.d);if(j<0||j>=keys.length)return;
+  [keys[i],keys[j]]=[keys[j],keys[i]];
+  imp.percorsi={...imp.percorsi,[routeSup]:keys};renderImp();renderList();
+  saveImp({percorsi:{[routeSup]:keys}});
+});
+$("s-budget-save").addEventListener("click",async()=>{
+  const v=num($("s-budget").value);
+  if(await saveImp({budget:v>0?v:0}))toast(v>0?"Budget salvato: "+eur(v):"Budget tolto");
+});
+
+/* ---------- Budget del mese ---------- */
+function renderBudget(speso){
+  const B=imp.budget;
+  $("budget-card").classList.toggle("hidden",!B);if(!B)return;
+  const p=speso/B,rest=B-speso;
+  $("budget").innerHTML=`<div class="bud${p>=1?" over":p>=.8?" warn":""}"><i style="width:${Math.min(100,Math.round(p*100))}%"></i></div>
+  <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span><b>${eur(speso)}</b> di ${eur(B)} · ${Math.round(p*100)}%</span><span style="font-weight:700;color:${p>=1?"#e2405a":p>=.8?"#f39200":"inherit"}">${rest>=0?"restano "+eur(rest):"oltre di "+eur(-rest)}</span></div>`;
+}
+function spesoMese(d){return items.filter(i=>i.completato&&sameM(i.dataAcquisto,d)).reduce((s,i)=>s+val(i),0)}
+async function controllaBudget(){
+  const B=imp.budget;if(!B||!me)return;
+  const now=new Date(),speso=spesoMese(now),p=speso/B,lv=p>=1?100:p>=.8?80:0;if(!lv)return;
+  const mese=now.getFullYear()+"-"+(now.getMonth()+1),gia=imp.avvisoBudget.startsWith(mese+":")?+imp.avvisoBudget.split(":")[1]:0;
+  if(gia>=lv)return;
+  imp.avvisoBudget=mese+":"+lv;await saveImp({avvisoBudget:imp.avvisoBudget});
+  const msg=lv>=100?`Budget spesa superato: ${eur(speso)} su ${eur(B)}`:`Budget spesa all'${Math.round(p*100)}%: ${eur(speso)} su ${eur(B)}`;
+  toast("⚠️ "+msg);notifica(partner(),msg);
+}
+
+/* ---------- Storico prezzi ---------- */
+const dataBreve=t=>new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short"});
+function renderStorico(nome){
+  const n=norm(nome),box=$("f-hist");
+  const st=n.length<2?[]:items.filter(i=>norm(i.nome)===n&&i.completato&&i.prezzoReale!=null&&i.dataAcquisto).sort((x,y)=>y.dataAcquisto-x.dataAcquisto);
+  if(!st.length){box.classList.add("hidden");return}
+  const u=i=>i.prezzoReale/(i.quantita||1),last=st[0];
+  const perSup={};for(const i of st)if(!(i.supermercato in perSup))perSup[i.supermercato]=u(i);
+  const sup=Object.entries(perSup).sort((x,y)=>x[1]-y[1]);
+  box.innerHTML=`Ultima volta <b>${eur(u(last))}</b>${last.quantita>1?" cad.":""} da ${esc(last.supermercato==="Qualsiasi"?"un supermercato":last.supermercato)} (${dataBreve(last.dataAcquisto)})`+
+    (sup.length>1?`<br>${sup.map(([s,v],k)=>`<span class="${k?"":"best"}">${esc(s)} ${eur(v)}</span>`).join(" · ")}`:"");
+  box.classList.remove("hidden");
+}
+
+/* ---------- Scontrino: foto → prezzi ---------- */
+const SCONTRINO="https://europe-west1-chibekharim.cloudfunctions.net/leggiScontrino";
+let rcRighe=[];
+async function riduci(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+    const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg",.82).split(",")[1];
+  }finally{URL.revokeObjectURL(url)}
+}
+$("rc-file").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
+  const da=Date.now()-14*864e5;
+  const cand=items.filter(i=>!i.archiviato&&(!i.completato||(i.prezzoReale==null&&(i.dataAcquisto||0)>da)));
+  if(!cand.length){toast("Non ci sono articoli senza prezzo da abbinare");return}
+  rcRighe=[];$("rc-list").innerHTML="";$("rc-st").textContent="Leggo lo scontrino… (qualche secondo)";$("rc-save").disabled=true;show("ov-rc");
+  try{
+    const image=await riduci(f),tok=await authRef.currentUser.getIdToken();
+    const r=await fetch(SCONTRINO,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({image,items:cand.map(i=>({id:i.id,nome:i.nome,quantita:i.quantita}))})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.errore||("errore "+r.status));
+    rcRighe=(j.righe||[]).map(x=>({...x,it:items.find(i=>i.id===x.id)})).filter(x=>x.it);
+    if(!rcRighe.length){$("rc-st").textContent="Non ho trovato sullo scontrino articoli della lista. Prova con una foto più nitida e dritta.";return}
+    $("rc-st").textContent=`${rcRighe.length===1?"Trovato 1 articolo":"Trovati "+rcRighe.length+" articoli"}${j.supermercato?" · "+j.supermercato:""}${j.totale?" · totale scontrino "+eur(j.totale):""}. Controlla e salva:`;
+    $("rc-list").innerHTML=rcRighe.map((x,k)=>`<label class="rrow"><input type="checkbox" checked data-k="${k}"><span class="rn"><b dir="auto">${esc(x.it.nome)} ${x.it.quantita>1?"×"+x.it.quantita:""}</b><small>${esc(x.riga||"")}${x.it.completato?"":" · da segnare comprato"}</small></span><input class="rp" inputmode="decimal" data-p="${k}" value="${String(x.prezzo.toFixed(2)).replace(".",",")}" aria-label="Prezzo ${esc(x.it.nome)}"></label>`).join("");
+    $("rc-save").disabled=false;
+  }catch(err){console.error(err);$("rc-st").textContent="Non sono riuscito a leggere lo scontrino ("+(err.message||err)+"). Riprova tra poco.";}
+});
+$("rc-save").addEventListener("click",async()=>{
+  let n=0;
+  for(const [k,x] of rcRighe.entries()){
+    if(!document.querySelector(`[data-k="${k}"]`).checked)continue;
+    const p=num(document.querySelector(`[data-p="${k}"]`).value);if(!(p>0))continue;
+    const d={prezzoReale:p};if(!x.it.completato){d.completato=true;d.dataAcquisto=Timestamp.now()}
+    if(await save(()=>updateDoc(ref(x.id),d)))n++;
+  }
+  show(null);toast(n?`Prezzi salvati per ${n} articol${n===1?"o":"i"}`:"Nessun prezzo salvato");
+  setTimeout(controllaBudget,1500);
+});
+
 /* ---------- Tastiera: le finestre restano sopra la tastiera ---------- */
 if(window.visualViewport){const vv=visualViewport;const kb=()=>{const h=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--kb",h+"px");document.querySelectorAll(".ov").forEach(o=>o.classList.toggle("kb",h>80))};vv.addEventListener("resize",kb);vv.addEventListener("scroll",kb)}
 
 /* ---------- Avvio ---------- */
-renderChips();renderMe();go("lista");render();
+renderChips();renderMe();renderImp();go("lista");render();
 if(!me)show("ov-who");
 
 if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("INCOLLA")){
@@ -389,6 +502,7 @@ if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("IN
   onAuthStateChanged(auth,u=>{
     if(!u||col)return;
     col=collection(db,"liste",LISTA_ID,"articoli");
+    onSnapshot(impRef(),s=>{const d=(s.data&&s.data())||{};imp={budget:+d.budget||0,percorsi:d.percorsi||{},avvisoBudget:d.avvisoBudget||""};renderImp();render()},()=>{});
     onSnapshot(spesaRef(),s=>{const d=s.data&&s.data();spesa=d?{chi:d.chi,dove:d.dove,t:ms(d.da)||Date.now()}:null;renderSpesa()},()=>{});
     onSnapshot(sub("dispositivi"),s=>{devices=s.docs.map(d=>({id:d.id,persona:d.data().persona}));refreshNotif()},()=>{});
     onSnapshot(col,{includeMetadataChanges:true},s=>{
