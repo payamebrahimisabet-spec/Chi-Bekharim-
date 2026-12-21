@@ -66,7 +66,7 @@ function rowHtml(i){
   return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div>${i.note?`<div class="note" dir="auto">${esc(i.note)}</div>`:""}</div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
 }
 function renderList(){
-  $("btn-notify").textContent="Avvisa "+partner();
+  if(!$("btn-notify").classList.contains("ok")&&!$("btn-notify").disabled)$("btn-notify").textContent="Avvisa "+partner();
   const vis=items.filter(i=>!i.archiviato&&(filter==="Tutti"||i.supermercato===filter||i.supermercato==="Qualsiasi"));
   const todo=vis.filter(i=>!i.completato).sort((a,b)=>(a.dataAggiunta||0)-(b.dataAggiunta||0));
   const done=vis.filter(i=>i.completato).sort((a,b)=>(b.dataAcquisto||0)-(a.dataAcquisto||0));
@@ -206,24 +206,27 @@ $("price-skip").addEventListener("click",()=>buy(false));
 
 /* ---------- Avviso (notifica push) ---------- */
 const sub=n=>collection(fdb,"liste",LISTA_ID,n);
-function openMsg(){
-  const p=partner();const todo=items.filter(i=>!i.archiviato&&!i.completato);
-  $("msg-title").textContent="Avvisa "+p;
-  $("m-msg").value=`Ciao ${p}! Ho aggiornato la lista`+(todo.length?` — da comprare (${todo.length}): `+todo.slice(0,12).map(i=>i.nome+(i.quantita>1?" ×"+i.quantita:"")).join(", ")+(todo.length>12?"…":""):".");
-  const ok=devices.some(d=>d.persona===p);
-  $("msg-hint").textContent=ok?`Arriva come notifica sul telefono di ${p}.`:`${p} non ha ancora attivato le notifiche: deve aprire l'app dall'icona sulla Home e toccare «Attiva notifiche» nelle Impostazioni.`;
-  show("ov-msg");
-}
-$("btn-notify").addEventListener("click",openMsg);
-$("msg-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("m-msg").value);toast("Testo copiato")}catch(e){$("m-msg").select();toast("Seleziona e copia il testo")}});
 const FUNZIONE="https://europe-west1-chibekharim.cloudfunctions.net/inviaAvviso";
-$("msg-send").addEventListener("click",async()=>{
-  const testo=$("m-msg").value.trim();if(!testo)return;
+const TESTO_AVVISO="Amore, ho aggiornato la lista. Gu!";
+let avvisoT=null;
+// Stato del pulsante: normale, in invio, inviata (verde con ✓ e «Rimanda»)
+function statoAvviso(s){
+  const b=$("btn-notify"),r=$("btn-resend"),p=partner();
+  b.classList.toggle("ok",s==="ok");b.disabled=s==="busy";
+  b.textContent=s==="busy"?"Invio…":s==="ok"?"✓ Notifica inviata":"Avvisa "+p;
+  r.classList.toggle("hidden",s!=="ok");
+  clearTimeout(avvisoT);if(s==="ok")avvisoT=setTimeout(()=>statoAvviso(""),120000);
+}
+async function inviaAvviso(){
   if(!me){show("ov-who");return}
   if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
-  const p=partner();show(null);toast("Invio a "+p+"…");
-  esitoNotifica(p,await notifica(p,testo));
-});
+  const p=partner();statoAvviso("busy");
+  const st=await notifica(p,TESTO_AVVISO);
+  if(st.startsWith("inviata"))statoAvviso("ok");
+  else{statoAvviso("");esitoNotifica(p,st)}
+}
+$("btn-notify").addEventListener("click",()=>{if(!$("btn-notify").classList.contains("ok"))inviaAvviso()});
+$("btn-resend").addEventListener("click",inviaAvviso);
 async function notifica(a,testo){
   try{
     const tok=await authRef.currentUser.getIdToken();

@@ -78,7 +78,7 @@ main.wrap{padding-top:18px}
 <section id="v-lista">
 <div class="chips" id="chips"></div>
 <div id="shop-banner" class="banner hidden"></div>
-<div class="sum"><div><small>Da comprare</small><b id="cnt">0 articoli</b><small id="est"></small></div><div class="sumb"><button class="notify" id="btn-notify">Avvisa Lena</button><button class="notify alt" id="btn-shop">🛒 Vado a fare la spesa</button></div></div>
+<div class="sum"><div><small>Da comprare</small><b id="cnt">0 articoli</b><small id="est"></small></div><div class="sumb"><button class="notify" id="btn-notify">Avvisa Lena</button><button class="notify alt hidden" id="btn-resend">↻ Rimanda</button><button class="notify alt" id="btn-shop">🛒 Vado a fare la spesa</button></div></div>
 <div id="list"></div>
 <button class="fab" id="fab" aria-label="Aggiungi articolo">+</button>
 </section>
@@ -162,6 +162,8 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom));background:#1c0d3a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:92vw;text-align:center;display:flex;align-items:center;gap:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #toast button{color:var(--acc);font-weight:700;padding:6px 4px;min-height:36px;flex:none}
 .sumb{display:flex;flex-direction:column;gap:8px;flex:none}
+.notify.ok{background:#2e9e4f;color:#fff}
+.notify:disabled{opacity:.7}
 .notify.alt{background:transparent;border:1.5px solid var(--pur2);color:var(--pur2)}
 .banner{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;margin-bottom:12px;background:var(--c,var(--pur2));color:var(--t,#fff);font-weight:600}
 .banner span{flex:1}.banner button{background:rgba(255,255,255,.22);color:inherit;border-radius:10px;padding:8px 12px;font-weight:700;min-height:40px;flex:none}
@@ -191,13 +193,6 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <div class="acts"><button type="button" class="sec" id="price-skip">Salta</button><button type="submit" class="pri">Conferma</button></div>
 </form></div>
 
-<div class="ov hidden" id="ov-msg"><div class="sheet">
-<h2 id="msg-title">Avvisa Lena</h2>
-<textarea id="m-msg" rows="6"></textarea>
-<p class="hint" id="msg-hint"></p>
-<div class="acts"><button class="sec" id="msg-copy">Copia testo</button><button class="pri" id="msg-send">Invia notifica</button></div>
-<button class="del" style="color:var(--mute)" data-close>Chiudi</button>
-</div></div>
 
 <div class="ov hidden" id="ov-who"><div class="sheet">
 <h2>Chi sei?</h2><p class="hint">Serve per sapere a chi mandare gli avvisi. Puoi cambiarlo nelle Impostazioni.</p>
@@ -213,6 +208,6 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
