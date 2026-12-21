@@ -533,7 +533,7 @@ function apriWish(w,stato){
   $("w-preso-row").classList.toggle("hidden",!wEdit);$("w-del").classList.toggle("hidden",!wEdit);
   const im=okImg(wDraft.immagine);$("w-img").classList.toggle("hidden",!im);$("w-noimg").classList.toggle("hidden",im);if(im)$("w-img").src=wDraft.immagine;
   $("w-host").textContent=wEdit?(wEdit.chi?"Lista di "+wEdit.chi:""):"Va nella lista di "+wChi;
-  $("w-pz").textContent=!wDraft.url&&!wEdit?"":wEdit&&wEdit.prezzoLetto===false&&wEdit.url?"⚠️ Questo sito non mi fa leggere il prezzo, quindi niente avviso se scende.":"📉 Con il link controllo il prezzo ogni mattina e vi avviso se scende."+(wEdit&&wEdit.prezzoControllato?" Ultimo controllo: "+new Date(ms(wEdit.prezzoControllato)).toLocaleDateString("it-IT",{day:"numeric",month:"short"})+".":"");
+  $("w-pz").textContent=!wDraft.url&&!wEdit?"":wEdit&&wEdit.prezzoLetto===false&&wEdit.url?"⚠️ Questo sito non mi fa leggere il prezzo, quindi niente avviso se scende"+(wEdit.prezzoMotivo?" ("+wEdit.prezzoMotivo+").":"."):"📉 Con il link controllo il prezzo ogni mattina e vi avviso se scende."+(wEdit&&wEdit.prezzoControllato?" Ultimo controllo: "+new Date(ms(wEdit.prezzoControllato)).toLocaleDateString("it-IT",{day:"numeric",month:"short"})+".":"");
   $("w-st").textContent=stato||"";$("w-prev").classList.remove("hidden");$("w-save").disabled=false;show("ov-wish");
 }
 function attesa(t){wEdit=null;wDraft=null;$("w-title").textContent="Nuovo desiderio";$("w-prev").classList.add("hidden");$("w-del").classList.add("hidden");$("w-save").disabled=true;$("w-st").textContent=t;show("ov-wish")}
@@ -574,7 +574,7 @@ $("wsave").addEventListener("submit",async e=>{
   e.preventDefault();if(!wDraft)return;
   const p=num($("w-prezzo").value);let link=$("w-link").value.trim();if(link&&!/^https?:\/\//i.test(link))link="https://"+link;
   const d={nome:$("w-nome").value.trim()||"Senza nome",negozio:$("w-neg").value.trim(),tipo:$("w-tipo").value,prezzo:p>0?p:null,url:link,immagine:wDraft.immagine||""};
-  if(wEdit){d.preso=$("w-preso").checked;if(Math.abs((d.prezzo||0)-(+wEdit.prezzo||0))>0.004)d.prezzoPrima=deleteField();if(link!==(wEdit.url||""))d.prezzoLetto=deleteField();if(await save(()=>updateDoc(doc(sub("wishlist"),wEdit.id),d))){show(null);toast("Desiderio aggiornato")}}
+  if(wEdit){d.preso=$("w-preso").checked;if(Math.abs((d.prezzo||0)-(+wEdit.prezzo||0))>0.004)d.prezzoPrima=deleteField();if(link!==(wEdit.url||"")){d.prezzoLetto=deleteField();d.prezzoMotivo=deleteField()}if(await save(()=>updateDoc(doc(sub("wishlist"),wEdit.id),d))){show(null);toast("Desiderio aggiornato")}}
   else if(await save(()=>addDoc(sub("wishlist"),{...d,chi:wChi,preso:false,aggiunto:Timestamp.now(),aggiuntoDa:me||""}))){show(null);toast("Aggiunto ai desideri di "+wChi)}
 });
 $("w-del").addEventListener("click",()=>{
