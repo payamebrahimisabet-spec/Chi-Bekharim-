@@ -465,7 +465,7 @@ $("rc-file").addEventListener("change",async e=>{
     const image=await riduci(f),tok=await authRef.currentUser.getIdToken();
     const r=await fetch(SCONTRINO,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({image,items:cand.map(i=>({id:i.id,nome:i.nome,quantita:i.quantita}))})});
     const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.errore||("errore "+r.status));
+    if(!r.ok)throw new Error((j.errore||("errore "+r.status))+(j.dettaglio?" — "+j.dettaglio:""));
     rcRighe=(j.righe||[]).map(x=>({...x,it:items.find(i=>i.id===x.id)})).filter(x=>x.it);
     if(!rcRighe.length){$("rc-st").textContent="Non ho trovato sullo scontrino articoli della lista. Prova con una foto più nitida e dritta.";return}
     $("rc-st").textContent=`${rcRighe.length===1?"Trovato 1 articolo":"Trovati "+rcRighe.length+" articoli"}${j.supermercato?" · "+j.supermercato:""}${j.totale?" · totale scontrino "+eur(j.totale):""}. Controlla e salva:`;

@@ -97,7 +97,8 @@ functions.http("marcaComprato", async (req, res) => {
 // Scontrino: legge la foto con Gemini (Vertex AI del progetto, nessuna chiave) e
 // abbina le righe agli articoli della lista. Restituisce solo id e prezzi proposti:
 // è l'app a mostrarli e a salvarli dopo la conferma.
-const MODELLI = [process.env.GEMINI_MODEL, "gemini-3-flash", "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"].filter(Boolean);
+const MODELLI = [process.env.GEMINI_MODEL, "gemini-3-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean);
+const LUOGHI = [process.env.GEMINI_LOCATION, "global", "europe-west1", "us-central1"].filter(Boolean);
 let ai = null;
 functions.http("leggiScontrino", async (req, res) => {
   res.set("Access-Control-Allow-Origin", ORIGINE);
@@ -124,25 +125,32 @@ Non inventare: se non sei sicuro di una corrispondenza, non includerla. Ogni rig
 Rispondi SOLO con JSON nel formato {"righe":[{"id":"...","prezzo":1.23,"riga":"testo della riga sullo scontrino"}],"supermercato":"nome se leggibile o vuoto","totale":12.34}
 Articoli: ${JSON.stringify(lista)}`;
 
-  if (!ai) {
-    const { GoogleGenAI } = require("@google/genai");
-    ai = new GoogleGenAI({ vertexai: true, project: "chibekharim", location: process.env.GEMINI_LOCATION || "global" });
-  }
-  let testo = null, ultimoErrore = "";
-  for (const model of MODELLI) {
-    try {
-      const r = await ai.models.generateContent({
-        model,
-        contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: image } }, { text: prompt }] }],
-        config: { responseMimeType: "application/json", temperature: 0 },
-      });
-      testo = r.text; break;
-    } catch (e) {
-      ultimoErrore = String(e && e.message || e).slice(0, 200);
-      if (!/404|not found|NOT_FOUND|not supported/i.test(ultimoErrore)) break;
+  const { GoogleGenAI } = require("@google/genai");
+  if (!ai) ai = {};
+  let testo = null; const errori = [];
+  // Prova modello per modello e regione per regione: i nomi dei modelli cambiano nel tempo
+  cerca: for (const location of LUOGHI) {
+    ai[location] = ai[location] || new GoogleGenAI({ vertexai: true, project: "chibekharim", location });
+    for (const model of MODELLI) {
+      try {
+        const r = await ai[location].models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: image } }, { text: prompt }] }],
+          config: { responseMimeType: "application/json", temperature: 0 },
+        });
+        testo = r.text; console.log("scontrino letto con", model, location); break cerca;
+      } catch (e) {
+        const m = String(e && e.message || e);
+        errori.push(`${model}@${location}: ${m.slice(0, 160)}`);
+        if (/PERMISSION_DENIED|403|has not been used|disabled|billing/i.test(m)) break cerca;
+      }
     }
   }
-  if (testo == null) return res.status(502).json({ errore: "lettura non riuscita", dettaglio: ultimoErrore });
+  if (testo == null) console.error("scontrino: nessun modello", errori);
+  if (testo == null) {
+    const grave = errori.find((x) => !/404|NOT_FOUND|not found/i.test(x)) || errori[errori.length - 1] || "";
+    return res.status(502).json({ errore: "lettura non riuscita", dettaglio: grave });
+  }
 
   let j = {};
   try { j = JSON.parse(testo); } catch (e) { return res.status(502).json({ errore: "risposta illeggibile" }); }
