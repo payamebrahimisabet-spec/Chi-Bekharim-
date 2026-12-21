@@ -324,7 +324,7 @@ document.querySelectorAll("[data-me]").forEach(b=>b.addEventListener("click",()=
 $("s-sup").value=filter;$("s-sup").addEventListener("change",e=>{ls.set("cb_sup",e.target.value);filter=e.target.value;renderChips();renderList()});
 
 /* ---------- Tab ---------- */
-function go(t){tab=t;for(const k of["lista","spese","imp"])$("v-"+k).classList.toggle("hidden",k!==t);
+function go(t){tab=t;if(t==="wish")renderWish();for(const k of["lista","spese","wish","imp"])$("v-"+k).classList.toggle("hidden",k!==t);
   document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===t?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   $("fab").classList.toggle("hidden",t!=="lista");if(t==="spese")renderSpese();scrollTo(0,0)}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
@@ -496,6 +496,57 @@ $("rc-save").addEventListener("click",async()=>{
   setTimeout(controllaBudget,1500);
 });
 
+/* ---------- Desideri: due liste, Payam e Lena ---------- */
+const ANTEPRIMA="https://europe-west1-chibekharim.cloudfunctions.net/anteprimaLink";
+let wish=[],wChi=null,wDraft=null;
+const wPer=p=>wish.filter(w=>w.chi===p).sort((x,y)=>(!!x.preso-!!y.preso)||(ms(y.aggiunto)||0)-(ms(x.aggiunto)||0));
+function renderWishCounts(){for(const p of["Payam","Lena"]){const n=wPer(p).filter(w=>!w.preso).length;$("wc-"+p).textContent=n?n+(n===1?" desiderio":" desideri"):"vuota"}}
+function renderWish(){
+  wChi=wChi||me||"Payam";
+  document.querySelectorAll("#wtabs [data-w]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===wChi));
+  $("w-url").placeholder="Incolla un link";
+  const l=wPer(wChi),aperti=l.filter(w=>!w.preso),tot=aperti.reduce((s,w)=>s+(+w.prezzo||0),0);
+  $("w-tot").textContent=aperti.length?`${aperti.length} ${aperti.length===1?"desiderio":"desideri"}${tot?" · in tutto "+eur(tot):""}`:"";
+  $("wlist").innerHTML=l.length?l.map(w=>{
+    const img=/^https:\/\//.test(w.immagine||"")?`<img class="wimg" src="${esc(w.immagine)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;wph&quot;>🎁</div>'">`:'<div class="wph">🎁</div>';
+    const href=/^https?:\/\//.test(w.url||"")?esc(w.url):"#";
+    return `<div class="wcard${w.preso?" preso":""}"><a href="${href}" target="_blank" rel="noopener" style="display:contents;color:inherit;text-decoration:none">${img}<div class="wtx"><b dir="auto">${esc(w.nome||"Senza nome")}</b><div class="wm">${esc(w.negozio||"")}<span class="wchip">${esc(w.tipo||"Online")}</span></div><div class="wp">${w.prezzo?eur(w.prezzo):'<span style="color:var(--mute);font-size:14px;font-weight:600">prezzo non trovato</span>'}${w.preso?' · <span style="color:#2e9e4f;font-size:14px">preso ✓</span>':""}</div></div></a>
+    <div class="wbtn"><button data-wp="${esc(w.id)}" aria-label="${w.preso?"Non ancora preso":"Segna preso"}: ${esc(w.nome||"")}">${w.preso?"↺":"🎁"}</button><button data-wd="${esc(w.id)}" aria-label="Elimina ${esc(w.nome||"")}">🗑</button></div></div>`}).join("")
+    :`<div class="empty"><b>Lista di ${esc(wChi)} vuota</b>Incolla il link di un prodotto: nome, foto, negozio e prezzo li trovo io.</div>`;
+}
+$("wtabs").addEventListener("click",e=>{const b=e.target.closest("[data-w]");if(b){wChi=b.dataset.w;renderWish()}});
+$("wlist").addEventListener("click",e=>{
+  const p=e.target.closest("[data-wp]"),d=e.target.closest("[data-wd]");
+  if(p){const w=wish.find(x=>x.id===p.dataset.wp);if(w)save(()=>updateDoc(doc(sub("wishlist"),w.id),{preso:!w.preso}))}
+  if(d){const w=wish.find(x=>x.id===d.dataset.wd);if(!w)return;const {id,...raw}=w;
+    save(()=>deleteDoc(doc(sub("wishlist"),id)));toast("Desiderio eliminato",{label:"Annulla",fn:()=>save(()=>setDoc(doc(sub("wishlist"),id),raw))})}
+});
+$("wform").addEventListener("submit",async e=>{
+  e.preventDefault();let url=$("w-url").value.trim();
+  const m=url.match(/https?:\/\/\S+/);if(m)url=m[0];   // dal testo condiviso tiene solo il link
+  if(!/^https?:\/\//i.test(url)){toast("Incolla un link che inizia con https://");return}
+  if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
+  wDraft=null;$("w-prev").classList.add("hidden");$("w-save").disabled=true;$("w-st").textContent="Leggo la pagina del prodotto…";show("ov-wish");
+  try{
+    const tok=await authRef.currentUser.getIdToken();
+    const r=await fetch(ANTEPRIMA,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({url})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.errore||("errore "+r.status));
+    wDraft={url:j.url||url,immagine:j.immagine||""};
+    $("w-nome").value=j.nome||"";$("w-neg").value=j.negozio||"";$("w-prezzo").value=j.prezzo?String(j.prezzo.toFixed(2)).replace(".",","):"";$("w-tipo").value=j.tipo||"Online";
+    $("w-img").classList.toggle("hidden",!wDraft.immagine);$("w-noimg").classList.toggle("hidden",!!wDraft.immagine);if(wDraft.immagine)$("w-img").src=wDraft.immagine;
+    $("w-host").textContent=wDraft.url;
+    $("w-st").textContent=(j.letta?"Ecco cosa ho trovato":"Il sito non mi ha fatto leggere tutta la pagina: completa tu quello che manca")+`. Va nella lista di ${wChi}.`;
+    $("w-prev").classList.remove("hidden");$("w-save").disabled=false;
+  }catch(err){console.error(err);$("w-st").textContent="Non sono riuscito a leggere il link ("+(err.message||err)+").";}
+});
+$("w-img").addEventListener("error",()=>{$("w-img").classList.add("hidden");$("w-noimg").classList.remove("hidden");if(wDraft)wDraft.immagine=""});
+$("wsave").addEventListener("submit",async e=>{
+  e.preventDefault();if(!wDraft)return;
+  const p=num($("w-prezzo").value);
+  const d={chi:wChi,url:wDraft.url,immagine:wDraft.immagine,nome:$("w-nome").value.trim()||"Senza nome",negozio:$("w-neg").value.trim(),tipo:$("w-tipo").value,prezzo:p>0?p:null,preso:false,aggiunto:Timestamp.now(),aggiuntoDa:me||""};
+  if(await save(()=>addDoc(sub("wishlist"),d))){show(null);$("w-url").value="";toast("Aggiunto ai desideri di "+wChi)}
+});
+
 /* ---------- Tastiera: le finestre restano sopra la tastiera ---------- */
 if(window.visualViewport){const vv=visualViewport;const kb=()=>{const h=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--kb",h+"px");document.querySelectorAll(".ov").forEach(o=>o.classList.toggle("kb",h>80))};vv.addEventListener("resize",kb);vv.addEventListener("scroll",kb)}
 
@@ -513,6 +564,7 @@ if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("IN
   onAuthStateChanged(auth,u=>{
     if(!u||col)return;
     col=collection(db,"liste",LISTA_ID,"articoli");
+    onSnapshot(sub("wishlist"),s=>{wish=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="wish")renderWish();renderWishCounts()},()=>{});
     onSnapshot(impRef(),s=>{const d=(s.data&&s.data())||{};imp={budget:+d.budget||0,percorsi:d.percorsi||{},avvisoBudget:d.avvisoBudget||""};renderImp();render()},()=>{});
     onSnapshot(spesaRef(),s=>{const d=s.data&&s.data();spesa=d?{chi:d.chi,dove:d.dove,t:ms(d.da)||Date.now()}:null;renderSpesa()},()=>{});
     onSnapshot(sub("dispositivi"),s=>{devices=s.docs.map(d=>({id:d.id,persona:d.data().persona}));refreshNotif()},()=>{});

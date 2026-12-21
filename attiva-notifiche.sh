@@ -25,5 +25,8 @@ gcloud functions deploy marcaComprato --gen2 --region=europe-west1 --runtime=nod
 echo "==> Pubblico la lettura dello scontrino…"
 gcloud functions deploy leggiScontrino --gen2 --region=europe-west1 --runtime=nodejs22 \
   --source=functions --entry-point=leggiScontrino --trigger-http --allow-unauthenticated --memory=512Mi --timeout=60s --quiet
+echo "==> Pubblico l'anteprima dei link per i desideri…"
+gcloud functions deploy anteprimaLink --gen2 --region=europe-west1 --runtime=nodejs22 \
+  --source=functions --entry-point=anteprimaLink --trigger-http --allow-unauthenticated --memory=512Mi --timeout=60s --quiet
 echo ""
 echo "✅ Fatto! Le notifiche di ChiBekharim?! sono attive."

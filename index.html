@@ -122,6 +122,29 @@ main.wrap{padding-top:18px}
 .seg button[aria-pressed=true]{background:var(--pur2);border-color:var(--pur2);color:#fff}
 .field{margin-bottom:16px}
 </style>
+<style>
+.wtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.wtabs button{padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-weight:800;font-size:16px;min-height:48px}
+.wtabs button[aria-pressed=true]{background:var(--pur2);border-color:var(--pur2);color:#fff}
+.wtabs small{display:block;font-weight:600;font-size:12px;opacity:.8}
+.wadd{display:flex;gap:8px;margin-bottom:14px}.wadd input{flex:1}.wadd button{flex:none;padding:0 16px}
+.wcard{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;text-decoration:none;color:inherit;align-items:center}
+.wcard.preso{opacity:.55}
+.wimg{width:84px;height:84px;border-radius:12px;background:#fff;object-fit:contain;flex:none}
+.wph{width:84px;height:84px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:30px;flex:none}
+.wtx{flex:1;min-width:0}.wtx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.wtx .wm{font-size:13px;color:var(--mute);margin-top:3px}.wtx .wp{font-size:18px;font-weight:800;margin-top:4px}
+.wchip{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);margin-left:4px}
+.wbtn{display:flex;flex-direction:column;gap:6px;flex:none}.wbtn button{width:40px;height:40px;border-radius:12px;background:var(--soft);font-size:17px}
+.wtot{font-size:14px;color:var(--mute);margin:0 0 10px}
+</style>
+<section id="v-wish" class="hidden">
+<div class="wtabs" id="wtabs"><button data-w="Payam">Payam<small id="wc-Payam"></small></button><button data-w="Lena">Lena<small id="wc-Lena"></small></button></div>
+<form class="wadd" id="wform" novalidate><input id="w-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Incolla il link del prodotto"><button class="notify" type="submit" id="w-go">Aggiungi</button></form>
+<p class="wtot" id="w-tot"></p>
+<div id="wlist"></div>
+</section>
+
 <section id="v-imp" class="hidden set">
 <div class="card"><label>Chi sei su questo telefono?</label><div class="seg" id="me-seg"><button data-me="Payam">Payam</button><button data-me="Lena">Lena</button></div></div>
 <div class="card"><label for="s-budget">Budget mensile per la spesa (€)</label><div style="display:flex;gap:8px"><input id="s-budget" inputmode="decimal" placeholder="Es. 600"><button class="notify" id="s-budget-save" style="flex:none;padding:0 18px">Salva</button></div><p>Condiviso tra voi due. All'80% e al 100% arriva un avviso. Lascia vuoto per non usarlo.</p></div>
@@ -134,7 +157,7 @@ main.wrap{padding-top:18px}
 
 <style>
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
-nav.tabs div{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav.tabs div{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
 nav.tabs button{padding:10px 4px 12px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:60px}
 nav.tabs svg{width:24px;height:24px}
 nav.tabs button[aria-current=page]{color:var(--pur2)}
@@ -142,6 +165,7 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <nav class="tabs"><div>
 <button data-tab="lista" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11"/></svg>Lista</button>
 <button data-tab="spese"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Spese</button>
+<button data-tab="wish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-6-4-6-1.5S10 8 12 8zm0 0c1.5-3 6-4 6-1.5S14 8 12 8z"/></svg>Desideri</button>
 <button data-tab="imp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Impostazioni</button>
 </div></nav>
 
@@ -225,6 +249,17 @@ body.dragging{overflow:hidden}
 #ghost{position:fixed;left:0;top:0;z-index:26;pointer-events:none;background:var(--acc);color:#1c0d3a;font-weight:700;padding:10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <input type="file" id="rc-file" accept="image/*" hidden>
+<div class="ov hidden" id="ov-wish"><form class="sheet" id="wsave">
+<h2>Nuovo desiderio</h2>
+<p class="hint" id="w-st"></p>
+<div id="w-prev" class="hidden">
+<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><img id="w-img" class="wimg" alt="" referrerpolicy="no-referrer"><div class="wph hidden" id="w-noimg">🎁</div><div style="flex:1;min-width:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere" id="w-host"></div></div>
+<div class="field"><label for="w-nome">Nome</label><input id="w-nome" autocomplete="off"></div>
+<div class="two field"><div><label for="w-neg">Negozio</label><input id="w-neg" autocomplete="off"></div><div><label for="w-prezzo">Prezzo (€)</label><input id="w-prezzo" inputmode="decimal" placeholder="—"></div></div>
+<div class="field"><label for="w-tipo">Dove si compra</label><select id="w-tipo"><option>Online</option><option>Online e negozio</option><option>Negozio fisico</option></select></div>
+</div>
+<div class="acts"><button type="button" class="sec" data-close>Annulla</button><button type="submit" class="pri" id="w-save" disabled>Salva</button></div>
+</form></div>
 <div class="ov hidden" id="ov-rc"><div class="sheet">
 <h2>Prezzi dallo scontrino</h2>
 <p class="hint" id="rc-st"></p>
@@ -249,6 +284,6 @@ body.dragging{overflow:hidden}
 <div id="ghost" class="hidden" dir="auto"></div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>
