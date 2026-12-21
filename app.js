@@ -513,7 +513,7 @@ function renderWish(){
   $("w-tot").textContent=aperti.length?`${aperti.length} ${aperti.length===1?"desiderio":"desideri"}${tot?" · in tutto "+eur(tot):""}`:"";
   $("wlist").innerHTML=l.length?l.map(w=>{
     const img=okImg(w.immagine)?`<img class="wimg" src="${esc(w.immagine)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;wph&quot;>🎁</div>'">`:'<div class="wph">🎁</div>';
-    const inner=`${img}<div class="wtx"><b dir="auto">${esc(w.nome||"Senza nome")}</b><div class="wm">${esc(w.negozio||"")}<span class="wchip">${esc(w.tipo||"Online")}</span></div><div class="wp">${w.prezzo?eur(w.prezzo):'<span style="color:var(--mute);font-size:14px;font-weight:600">prezzo non indicato</span>'}${w.preso?' · <span style="color:#2e9e4f;font-size:14px">acquistato ✓</span>':""}</div></div>`;
+    const inner=`${img}<div class="wtx"><b dir="auto">${esc(w.nome||"Senza nome")}</b><div class="wm">${esc(w.negozio||"")}<span class="wchip">${esc(w.tipo||"Online")}</span></div><div class="wp">${w.prezzo?eur(w.prezzo)+(+w.prezzoPrima>+w.prezzo&&!w.preso?` <s class="wold">${eur(+w.prezzoPrima)}</s> <span class="wcalo">📉 −${Math.max(1,Math.round((1-w.prezzo/w.prezzoPrima)*100))}%</span>`:""):'<span style="color:var(--mute);font-size:14px;font-weight:600">prezzo non indicato</span>'}${w.preso?' · <span style="color:#2e9e4f;font-size:14px">acquistato ✓</span>':""}</div></div>`;
     const body=/^https?:\/\//.test(w.url||"")?`<a href="${esc(w.url)}" target="_blank" rel="noopener" style="display:contents;color:inherit;text-decoration:none">${inner}</a>`:`<div data-we="${esc(w.id)}" style="display:contents">${inner}</div>`;
     return `<div class="wcard${w.preso?" preso":""}">${body}<div class="wbtn"><button data-wp="${esc(w.id)}" aria-label="${w.preso?"Segna non acquistato":"Segna acquistato"}: ${esc(w.nome||"")}" style="${w.preso?"":"background:#2e9e4f;color:#fff"}">${w.preso?"↺":"✓"}</button><button data-we="${esc(w.id)}" aria-label="Modifica ${esc(w.nome||"")}">✏️</button></div></div>`}).join("")
     :`<div class="empty"><b>Lista di ${esc(wChi)} vuota</b>Incolla il link di un prodotto o tocca 📷 per uno screenshot: nome, foto, negozio e prezzo li trovo io.</div>`;
@@ -533,6 +533,7 @@ function apriWish(w,stato){
   $("w-preso-row").classList.toggle("hidden",!wEdit);$("w-del").classList.toggle("hidden",!wEdit);
   const im=okImg(wDraft.immagine);$("w-img").classList.toggle("hidden",!im);$("w-noimg").classList.toggle("hidden",im);if(im)$("w-img").src=wDraft.immagine;
   $("w-host").textContent=wEdit?(wEdit.chi?"Lista di "+wEdit.chi:""):"Va nella lista di "+wChi;
+  $("w-pz").textContent=!wDraft.url&&!wEdit?"":wEdit&&wEdit.prezzoLetto===false&&wEdit.url?"⚠️ Questo sito non mi fa leggere il prezzo, quindi niente avviso se scende.":"📉 Con il link controllo il prezzo ogni mattina e vi avviso se scende."+(wEdit&&wEdit.prezzoControllato?" Ultimo controllo: "+new Date(ms(wEdit.prezzoControllato)).toLocaleDateString("it-IT",{day:"numeric",month:"short"})+".":"");
   $("w-st").textContent=stato||"";$("w-prev").classList.remove("hidden");$("w-save").disabled=false;show("ov-wish");
 }
 function attesa(t){wEdit=null;wDraft=null;$("w-title").textContent="Nuovo desiderio";$("w-prev").classList.add("hidden");$("w-del").classList.add("hidden");$("w-save").disabled=true;$("w-st").textContent=t;show("ov-wish")}
@@ -573,7 +574,7 @@ $("wsave").addEventListener("submit",async e=>{
   e.preventDefault();if(!wDraft)return;
   const p=num($("w-prezzo").value);let link=$("w-link").value.trim();if(link&&!/^https?:\/\//i.test(link))link="https://"+link;
   const d={nome:$("w-nome").value.trim()||"Senza nome",negozio:$("w-neg").value.trim(),tipo:$("w-tipo").value,prezzo:p>0?p:null,url:link,immagine:wDraft.immagine||""};
-  if(wEdit){d.preso=$("w-preso").checked;if(await save(()=>updateDoc(doc(sub("wishlist"),wEdit.id),d))){show(null);toast("Desiderio aggiornato")}}
+  if(wEdit){d.preso=$("w-preso").checked;if(Math.abs((d.prezzo||0)-(+wEdit.prezzo||0))>0.004)d.prezzoPrima=deleteField();if(link!==(wEdit.url||""))d.prezzoLetto=deleteField();if(await save(()=>updateDoc(doc(sub("wishlist"),wEdit.id),d))){show(null);toast("Desiderio aggiornato")}}
   else if(await save(()=>addDoc(sub("wishlist"),{...d,chi:wChi,preso:false,aggiunto:Timestamp.now(),aggiuntoDa:me||""}))){show(null);toast("Aggiunto ai desideri di "+wChi)}
 });
 $("w-del").addEventListener("click",()=>{

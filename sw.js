@@ -1,7 +1,7 @@
 // Service worker: fa aprire l'app anche senza connessione.
 // Cambia VERSIONE quando pubblichi una nuova versione dei file.
-const VERSIONE = "chibekharim-v23";
-const FILE = ["./", "index.html", "app.js?v=19", "firebase-config.js", "manifest.webmanifest",
+const VERSIONE = "chibekharim-v24";
+const FILE = ["./", "index.html", "app.js?v=20", "firebase-config.js", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -36,7 +36,7 @@ self.addEventListener("push", e => {
     body: d.body || "Ci sono aggiornamenti sulla lista della spesa.",
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
-    tag: "chibekharim-avviso",
+    tag: d.tag || "chibekharim-avviso",
     renotify: true,
     data: { url: self.registration.scope }
   }));

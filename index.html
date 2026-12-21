@@ -136,6 +136,7 @@ main.wrap{padding-top:18px}
 .wph{width:84px;height:84px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:30px;flex:none}
 .wtx{flex:1;min-width:0}.wtx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
 .wtx .wm{font-size:13px;color:var(--mute);margin-top:3px}.wtx .wp{font-size:18px;font-weight:800;margin-top:4px}
+.wold{font-size:14px;font-weight:600;color:var(--mute)}.wcalo{font-size:13px;font-weight:800;color:#1e7b34;background:#e3f6e8;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .wchip{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);margin-left:4px}
 .wbtn{display:flex;flex-direction:column;gap:6px;flex:none}.wbtn button{width:40px;height:40px;border-radius:12px;background:var(--soft);font-size:17px}
 .wtot{font-size:14px;color:var(--mute);margin:0 0 10px}
@@ -261,7 +262,7 @@ body.dragging{overflow:hidden}
 <div class="field"><label for="w-nome">Nome</label><input id="w-nome" autocomplete="off"></div>
 <div class="two field"><div><label for="w-neg">Negozio</label><input id="w-neg" autocomplete="off"></div><div><label for="w-prezzo">Prezzo (€)</label><input id="w-prezzo" inputmode="decimal" placeholder="—"></div></div>
 <div class="field"><label for="w-tipo">Dove si compra</label><select id="w-tipo"><option>Online</option><option>Online e negozio</option><option>Negozio fisico</option></select></div>
-<div class="field"><label for="w-link">Link</label><input id="w-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://… (facoltativo)"></div>
+<div class="field"><label for="w-link">Link</label><input id="w-link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://… (facoltativo)"><p class="hint" id="w-pz" style="margin:6px 0 0"></p></div>
 <label class="rrow" id="w-preso-row" style="border:0;padding:4px 0 8px"><input type="checkbox" id="w-preso"><span class="rn"><b>Acquistato</b><small>Già comprato o regalato</small></span></label>
 </div>
 <div class="acts"><button type="button" class="sec" data-close>Annulla</button><button type="submit" class="pri" id="w-save" disabled>Salva</button></div>
@@ -291,6 +292,6 @@ body.dragging{overflow:hidden}
 <div id="ghost" class="hidden" dir="auto"></div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=19"></script>
+<script type="module" src="app.js?v=20"></script>
 </body>
 </html>
