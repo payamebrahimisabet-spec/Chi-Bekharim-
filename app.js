@@ -9,11 +9,11 @@ import { firebaseConfig, vapidKey } from "./firebase-config.js";
 const LISTA_ID = "lista_famiglia";
 
 const CATS=[["frutta","🍎","Frutta e Verdura"],["carne","🥩","Carne e Pesce"],["latticini","🧀","Latticini"],["pane","🍞","Pane e Cereali"],["bevande","🥤","Bevande"],["dolci","🍫","Dolci"],["pulizia","🧹","Pulizia"],["altro","📦","Altro"]];
-const SUP=["Lidl","Esselunga","IperLaGrande","Vicino Casa","Qualsiasi"];
+const SUP=["Lidl","Esselunga","IperLaGrande","Carrefour","Famila","Iperal","Qualsiasi"];
 // Valori salvati come nella vecchia app (rawValue degli enum Swift)
-const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Vicino Casa":"🏠 Vicino Casa"};
+const SUPRAW={"Qualsiasi":"🛒 Qualsiasi","Lidl":"🟡 Lidl","Esselunga":"🔴 Esselunga","IperLaGrande":"🟣 IperLaGrande","Carrefour":"🩵 Carrefour","Famila":"🩷 Famila","Iperal":"🟠 Iperal"};
 // Colori dei supermercati (colore principale del marchio) e colore del testo sopra
-const SUPCOL={"Lidl":["#0050aa","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Vicino Casa":["#2e9e4f","#ffffff"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
+const SUPCOL={"Lidl":["#0050aa","#ffffff"],"Esselunga":["#ffd200","#14213d"],"IperLaGrande":["#e30613","#ffffff"],"Carrefour":["#00b3ad","#062b2a"],"Famila":["#e6007e","#ffffff"],"Iperal":["#f39200","#2a1600"],"Qualsiasi":["#7a4fd6","#ffffff"],"Tutti":["#7a4fd6","#ffffff"]};
 const supStyle=s=>{const c=SUPCOL[s]||SUPCOL.Qualsiasi;return `--c:${c[0]};--t:${c[1]}`};
 const catRaw=k=>{const c=CATS.find(c=>c[0]===k)||CATS[7];return c[1]+" "+c[2]};
 
@@ -31,12 +31,12 @@ function fromDoc(d){
   return{id:d.id,nome:x.nome||"",quantita:x.quantita||1,prezzoStimato:+x.prezzoStimato||0,
     prezzoReale:x.prezzoReale==null?null:+x.prezzoReale,completato:!!x.completato,
     categoria:(CATS.find(c=>cs===c[0]||cs.includes(c[2]))||CATS[7])[0],
-    supermercato:SUP.find(s=>ss===s||ss.includes(s))||"Qualsiasi",
+    supermercato:ss.includes("Vicino")?"Carrefour":SUP.find(s=>ss===s||ss.includes(s))||"Qualsiasi",
     dataAggiunta:ms(x.dataAggiunta),dataAcquisto:ms(x.dataAcquisto),aggiuntoDa:x.aggiuntoDa||"",archiviato:!!x.archiviato,note:x.note||"",_raw:x};
 }
 
 let col=null,authRef=null,fbApp=null,fdb=null,devices=[],items=[],loaded=false,tab="lista",editId=null,priceId=null,openModal=null;
-let me=ls.get("cb_me",""),filter=ls.get("cb_sup","Tutti");
+let me=ls.get("cb_me",""),filter=ls.get("cb_sup","Tutti");if(filter==="Vicino Casa")filter="Carrefour";
 let view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);
 
 // toast(testo) oppure toast(testo,{label:"Annulla",fn}) per un pulsante di azione
