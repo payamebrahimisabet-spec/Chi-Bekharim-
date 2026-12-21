@@ -206,8 +206,24 @@ nav.tabs button[aria-current=page]{color:var(--pur2)}
 <button class="del" style="color:var(--mute)" data-close>Annulla</button>
 </div></div>
 
+<style>
+.row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s,opacity .15s}
+.row.lifted{opacity:.45;transform:scale(.97)}
+body.dragging{overflow:hidden}
+#dropbar{position:fixed;left:0;right:0;top:0;z-index:25;background:var(--card);padding:calc(10px + env(safe-area-inset-top)) 16px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);border-radius:0 0 22px 22px}
+#dropbar .dl{font-size:13px;font-weight:700;color:var(--mute);margin:6px 0 8px}
+#dropbar .dg{display:flex;flex-wrap:wrap;gap:8px;max-width:720px}
+.dt{display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border-radius:999px;border:2px dashed var(--line);font-weight:600;font-size:14px;min-height:44px;transition:transform .1s,background .1s}
+.dt i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.dt.cur{opacity:.45}
+.dt.over{background:var(--c,var(--pur2));border-color:var(--c,var(--pur2));border-style:solid;color:var(--t,#fff);transform:scale(1.06)}
+.dt.over i{background:var(--t)}
+#ghost{position:fixed;left:0;top:0;z-index:26;pointer-events:none;background:var(--acc);color:#1c0d3a;font-weight:700;padding:10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+<div id="dropbar" class="hidden"></div>
+<div id="ghost" class="hidden" dir="auto"></div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

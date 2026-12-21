@@ -63,7 +63,7 @@ function rowHtml(i){
   const price=i.completato&&i.prezzoReale!=null?eur(i.prezzoReale):(est?"~"+eur(est):"");
   const tag=i.supermercato!=="Qualsiasi"?`<span class="tag" style="${supStyle(i.supermercato)}">${esc(i.supermercato)}</span>`:"";
   const meta=[i.quantita+"×",i.aggiuntoDa?"da "+i.aggiuntoDa:""].filter(Boolean).join(" · ");
-  return `<div class="row${i.completato?" done":""}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div>${i.note?`<div class="note" dir="auto">${esc(i.note)}</div>`:""}</div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
+  return `<div class="row${i.completato?" done":""}" data-drag="${esc(i.id)}"><button class="chk" data-act="toggle" data-id="${esc(i.id)}" aria-label="${i.completato?"Rimetti in lista":"Segna come comprato"}: ${esc(i.nome)}"><span>${i.completato?"✓":""}</span></button><div class="tx"><div class="nm" dir="auto">${esc(i.nome)}</div><div class="mt">${tag}${esc(meta)}</div>${i.note?`<div class="note" dir="auto">${esc(i.note)}</div>`:""}</div><div class="pr">${esc(price)}</div><button class="edit" data-act="edit" data-id="${esc(i.id)}" aria-label="Modifica ${esc(i.nome)}">${pen}</button></div>`;
 }
 function renderList(){
   if(!$("btn-notify").classList.contains("ok")&&!$("btn-notify").disabled)$("btn-notify").textContent="Avvisa "+partner();
@@ -326,6 +326,51 @@ function go(t){tab=t;for(const k of["lista","spese","imp"])$("v-"+k).classList.t
   $("fab").classList.toggle("hidden",t!=="lista");if(t==="spese")renderSpese();scrollTo(0,0)}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 const render=()=>{renderList();if(tab==="spese")renderSpese()};
+
+/* ---------- Trascina e rilascia: tieni premuto un articolo e spostalo ---------- */
+// Tenendo premuto un articolo compare in alto un pannello con supermercati e categorie:
+// rilascia sopra uno di questi per spostarlo. Funziona con il dito e con il mouse.
+const drop=$("dropbar"),ghost=$("ghost");
+drop.innerHTML=`<div class="dl">Sposta nel supermercato</div><div class="dg">${SUP.map(s=>`<div class="dt" data-dsup="${esc(s)}" style="${supStyle(s)}"><i></i>${esc(s)}</div>`).join("")}</div>
+<div class="dl">o nella categoria</div><div class="dg">${CATS.map(c=>`<div class="dt dc" data-dcat="${c[0]}">${c[1]} ${c[2]}</div>`).join("")}</div>`;
+let dr=null; // {id, timer, x, y, on}
+function dragStart(e,x,y){
+  const row=e.target.closest("[data-drag]");if(!row||e.target.closest("button"))return;
+  const id=row.dataset.drag;
+  dr={id,x,y,on:false,row,timer:setTimeout(()=>{
+    const it=items.find(i=>i.id===id);if(!it){dr=null;return}
+    dr.on=true;row.classList.add("lifted");
+    ghost.textContent=it.nome;ghost.classList.remove("hidden");moveGhost(dr.x,dr.y);
+    drop.querySelectorAll("[data-dsup]").forEach(t=>t.classList.toggle("cur",t.dataset.dsup===it.supermercato));
+    drop.querySelectorAll("[data-dcat]").forEach(t=>t.classList.toggle("cur",t.dataset.dcat===it.categoria));
+    drop.classList.remove("hidden");document.body.classList.add("dragging");
+  },380)};
+}
+function moveGhost(x,y){ghost.style.transform=`translate(${x-ghost.offsetWidth/2}px,${y-34}px)`;
+  const t=document.elementFromPoint(x,y);const over=t&&t.closest(".dt");
+  drop.querySelectorAll(".dt").forEach(d=>d.classList.toggle("over",d===over))}
+function dragMove(e,x,y){if(!dr)return;
+  if(!dr.on){if(Math.hypot(x-dr.x,y-dr.y)>8){clearTimeout(dr.timer);dr=null}return}
+  e.preventDefault();dr.x=x;dr.y=y;moveGhost(x,y)}
+function dragEnd(){if(!dr)return;clearTimeout(dr.timer);
+  const d=dr;dr=null;if(!d.on)return;
+  const t=document.elementFromPoint(d.x,d.y);const over=t&&t.closest(".dt");
+  drop.classList.add("hidden");ghost.classList.add("hidden");document.body.classList.remove("dragging");d.row.classList.remove("lifted");
+  const it=items.find(i=>i.id===d.id);if(!over||!it)return;
+  if(over.dataset.dsup&&over.dataset.dsup!==it.supermercato){const old=it.supermercato,s=over.dataset.dsup;
+    save(()=>updateDoc(ref(d.id),{supermercato:SUPRAW[s]}));
+    toast(`${it.nome} → ${s==="Qualsiasi"?"qualsiasi supermercato":s}`,{label:"Annulla",fn:()=>save(()=>updateDoc(ref(d.id),{supermercato:SUPRAW[old]}))})}
+  else if(over.dataset.dcat&&over.dataset.dcat!==it.categoria){const old=it.categoria,c=over.dataset.dcat;
+    save(()=>updateDoc(ref(d.id),{categoria:catRaw(c)}));
+    toast(`${it.nome} → ${catOf(c)[2]}`,{label:"Annulla",fn:()=>save(()=>updateDoc(ref(d.id),{categoria:catRaw(old)}))})}
+}
+$("list").addEventListener("touchstart",e=>{const t=e.touches[0];dragStart(e,t.clientX,t.clientY)},{passive:true});
+document.addEventListener("touchmove",e=>{if(!dr)return;const t=e.touches[0];dragMove(e,t.clientX,t.clientY)},{passive:false});
+document.addEventListener("touchend",dragEnd);document.addEventListener("touchcancel",dragEnd);
+$("list").addEventListener("mousedown",e=>dragStart(e,e.clientX,e.clientY));
+document.addEventListener("mousemove",e=>dragMove(e,e.clientX,e.clientY));
+document.addEventListener("mouseup",dragEnd);
+$("list").addEventListener("contextmenu",e=>{if(e.target.closest("[data-drag]"))e.preventDefault()});
 
 /* ---------- Tastiera: le finestre restano sopra la tastiera ---------- */
 if(window.visualViewport){const vv=visualViewport;const kb=()=>{const h=Math.max(0,innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--kb",h+"px");document.querySelectorAll(".ov").forEach(o=>o.classList.toggle("kb",h>80))};vv.addEventListener("resize",kb);vv.addEventListener("scroll",kb)}
