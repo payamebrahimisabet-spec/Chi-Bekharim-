@@ -444,7 +444,7 @@ function renderStorico(nome){
 
 /* ---------- Scontrino: foto → prezzi ---------- */
 const SCONTRINO="https://europe-west1-chibekharim.cloudfunctions.net/leggiScontrino";
-let rcRighe=[];
+let rcRighe=[],rcAltre=[],rcSup="Qualsiasi";
 async function riduci(file){
   const url=URL.createObjectURL(file);
   try{
@@ -457,9 +457,9 @@ async function riduci(file){
 $("rc-file").addEventListener("change",async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
   if(!authRef||!authRef.currentUser){toast("Non sono ancora connesso, riprova tra poco");return}
-  const da=Date.now()-14*864e5;
-  const cand=items.filter(i=>!i.archiviato&&(!i.completato||(i.prezzoReale==null&&(i.dataAcquisto||0)>da)));
-  if(!cand.length){toast("Non ci sono articoli senza prezzo da abbinare");return}
+  // Articoli ancora in lista + tutti quelli comprati negli ultimi 7 giorni (anche con prezzo già messo o carrello svuotato)
+  const da=Date.now()-7*864e5;
+  const cand=items.filter(i=>(!i.completato&&!i.archiviato)||(i.completato&&(i.dataAcquisto||0)>da));
   rcRighe=[];$("rc-list").innerHTML="";$("rc-st").textContent="Leggo lo scontrino… (qualche secondo)";$("rc-save").disabled=true;show("ov-rc");
   try{
     const image=await riduci(f),tok=await authRef.currentUser.getIdToken();
@@ -467,9 +467,13 @@ $("rc-file").addEventListener("change",async e=>{
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error((j.errore||("errore "+r.status))+(j.dettaglio?" — "+j.dettaglio:""));
     rcRighe=(j.righe||[]).map(x=>({...x,it:items.find(i=>i.id===x.id)})).filter(x=>x.it);
-    if(!rcRighe.length){$("rc-st").textContent="Non ho trovato sullo scontrino articoli della lista. Prova con una foto più nitida e dritta.";return}
-    $("rc-st").textContent=`${rcRighe.length===1?"Trovato 1 articolo":"Trovati "+rcRighe.length+" articoli"}${j.supermercato?" · "+j.supermercato:""}${j.totale?" · totale scontrino "+eur(j.totale):""}. Controlla e salva:`;
-    $("rc-list").innerHTML=rcRighe.map((x,k)=>`<label class="rrow"><input type="checkbox" checked data-k="${k}"><span class="rn"><b dir="auto">${esc(x.it.nome)} ${x.it.quantita>1?"×"+x.it.quantita:""}</b><small>${esc(x.riga||"")}${x.it.completato?"":" · da segnare comprato"}</small></span><input class="rp" inputmode="decimal" data-p="${k}" value="${String(x.prezzo.toFixed(2)).replace(".",",")}" aria-label="Prezzo ${esc(x.it.nome)}"></label>`).join("");
+    rcAltre=(j.altre||[]);rcSup=SUP.find(s=>s!=="Qualsiasi"&&String(j.supermercato||"").toLowerCase().includes(s.toLowerCase()))||(filter!=="Tutti"?filter:"Qualsiasi");
+    if(!rcRighe.length&&!rcAltre.length){$("rc-st").textContent="Non sono riuscito a leggere le righe dello scontrino. Prova con una foto più nitida, dritta e ben illuminata.";return}
+    $("rc-st").textContent=`${rcRighe.length===1?"1 articolo della lista":rcRighe.length+" articoli della lista"}${j.supermercato?" · "+j.supermercato:""}${j.totale?" · totale "+eur(j.totale):""}. Controlla e salva:`;
+    const prima=x=>x.it.prezzoReale!=null&&Math.abs(x.it.prezzoReale-x.prezzo)>0.004?` · prima ${eur(x.it.prezzoReale)}`:"";
+    $("rc-list").innerHTML=(rcRighe.length?rcRighe.map((x,k)=>`<label class="rrow"><input type="checkbox" checked data-k="${k}"><span class="rn"><b dir="auto">${esc(x.it.nome)} ${x.it.quantita>1?"×"+x.it.quantita:""}</b><small>${esc(x.riga||"")}${x.it.completato?"":" · da segnare comprato"}${prima(x)}</small></span><input class="rp" inputmode="decimal" data-p="${k}" value="${String(x.prezzo.toFixed(2)).replace(".",",")}" aria-label="Prezzo ${esc(x.it.nome)}"></label>`).join(""):'<p class="hint">Nessuna riga corrisponde agli articoli della lista.</p>')+
+      (rcAltre.length?`<h3 style="margin:18px 0 4px;font-size:15px">Altri acquisti sullo scontrino</h3><p class="hint" style="margin:0 0 4px">Spunta quelli da aggiungere come comprati (${esc(rcSup)}), così contano nelle spese.</p>`+
+      rcAltre.map((x,k)=>`<label class="rrow"><input type="checkbox" data-ak="${k}"><span class="rn"><b dir="auto">${esc(x.nome)}</b><small>${esc(x.riga||"")} · ${esc(catOf((stimaCategoria(x.nome)||{cat:"altro"}).cat)[2])}</small></span><input class="rp" inputmode="decimal" data-ap="${k}" value="${String(x.prezzo.toFixed(2)).replace(".",",")}" aria-label="Prezzo ${esc(x.nome)}"></label>`).join(""):"");
     $("rc-save").disabled=false;
   }catch(err){console.error(err);$("rc-st").textContent="Non sono riuscito a leggere lo scontrino ("+(err.message||err)+"). Riprova tra poco.";}
 });
@@ -481,7 +485,14 @@ $("rc-save").addEventListener("click",async()=>{
     const d={prezzoReale:p};if(!x.it.completato){d.completato=true;d.dataAcquisto=Timestamp.now()}
     if(await save(()=>updateDoc(ref(x.id),d)))n++;
   }
-  show(null);toast(n?`Prezzi salvati per ${n} articol${n===1?"o":"i"}`:"Nessun prezzo salvato");
+  let m=0;
+  for(const [k,x] of rcAltre.entries()){
+    if(!document.querySelector(`[data-ak="${k}"]`).checked)continue;
+    const p=num(document.querySelector(`[data-ap="${k}"]`).value);if(!(p>0))continue;
+    const cat=(stimaCategoria(x.nome)||{cat:"altro"}).cat;
+    if(await save(()=>addDoc(col,{nome:x.nome,quantita:1,prezzoStimato:p,prezzoReale:p,categoria:catRaw(cat),supermercato:SUPRAW[rcSup],note:"",completato:true,dataAcquisto:Timestamp.now(),dataAggiunta:Timestamp.now(),aggiuntoDa:me||"",archiviato:false})))m++;
+  }
+  show(null);toast(n||m?[n?`Prezzi aggiornati: ${n}`:"",m?`aggiunti: ${m}`:""].filter(Boolean).join(" · "):"Nessun prezzo salvato");
   setTimeout(controllaBudget,1500);
 });
 
